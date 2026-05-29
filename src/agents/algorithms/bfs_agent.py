@@ -17,11 +17,11 @@ class BFSAgent(BaseAgent):
     def _bfs(self, state):
         start = state.jerry_pos
         goal  = state.cheese_pos
-        queue = deque([[start]])
+        frontier = deque([[start]])
         visited = {start}
 
-        while queue:
-            path = queue.popleft()
+        while frontier:
+            path = frontier.popleft()
             current = path[-1]
             self._visited_log.append(current)  # ghi lại cho visualizer
 
@@ -30,7 +30,7 @@ class BFSAgent(BaseAgent):
             for neighbor in state.get_neighbors(current):
                 if neighbor not in visited:
                     visited.add(neighbor)
-                    queue.append(path + [neighbor])
+                    frontier.append(path + [neighbor])
         return []
 
     def _pos_to_action(self, pos, next_pos):
