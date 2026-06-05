@@ -1,6 +1,13 @@
 .venv
 .antigravitycli
 .idea
+<<<<<<< HEAD
 __pycache__/
+=======
+*/__pycache__/
+*/*/__pycache__/
+>>>>>>> c33f232a5a44cb3408aaee94b37ea4c0e1be2a93
 ./docs/tom_and_jerry_project_plan.docx
 ./docs/week1_implementation_summary.md
+**/__pycache__/
+*.pyc
