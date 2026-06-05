@@ -24,9 +24,6 @@ class Visualizer:
         :param path: Con đường ngắn nhất nối đến đích (sẽ vẽ cuối cùng).
         :param speed: Tốc độ chạy (thời gian sleep tính bằng giây). Càng nhỏ càng nhanh.
         """
-        # Bắt đầu phát nhạc nền (nếu có file bgm.mp3)
-        self.sound_manager.play_music("bgm.mp3", loops=-1, volume=0.25)
-
         # Mảng tạm để lưu những ô đã hiển thị trên màn hình cho đến thời điểm hiện tại
         drawn_visited = []
         
@@ -39,7 +36,6 @@ class Visualizer:
             # 1. Liên tục hỏi Renderer lắng nghe sự kiện. 
             # Dù đang chạy thuật toán, nếu người dùng bấm X thì phải dừng ngay, không bị treo.
             if not self.renderer.handle_events():
-                self.sound_manager.stop_music()
                 return False 
                 
             # Đưa ô đang xét vào mảng vẽ
