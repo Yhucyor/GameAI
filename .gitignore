@@ -1,9 +1,7 @@
 .venv
 .antigravitycli
 .idea
-*/__pycache__/
-*/*/__pycache__/
+__pycache__/
 ./docs/tom_and_jerry_project_plan.docx
 ./docs/week1_implementation_summary.md
-**/__pycache__/
 *.pyc
