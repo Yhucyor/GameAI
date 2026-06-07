@@ -1,0 +1,106 @@
+classDiagram
+    %% Core Module
+    class Action {
+        <<enumeration>>
+        UP
+        DOWN
+        LEFT
+        RIGHT
+        STAY
+    }
+
+    class GameState {
+        <<dataclass: frozen>>
+        +Tuple tom_pos
+        +Tuple jerry_pos
+        +FrozenSet walls
+        +Tuple cheese_pos
+        +int grid_size
+        +int turn
+        +int score
+        +dict costs
+        +get_neighbors(pos) list
+        +apply_jerry_move(new_pos) GameState
+        +is_win() bool
+        +is_lose() bool
+        +get_cost(pos) float
+    }
+    
+    class GameEngine {
+        <<Core>>
+        +run()
+    }
+
+    %% Agents Module
+    class BaseAgent {
+        <<abstract>>
+        +get_action(state: GameState) Action
+        +get_visited_log() list
+    }
+
+    class BFSAgent {
+        -_visited_log : list
+        +get_action(state: GameState) Action
+        +get_visited_log() list
+        -_bfs(state) list
+        -_pos_to_action(pos, next_pos) Action
+    }
+    
+    class DFSAgent {
+        +get_action(state: GameState) Action
+    }
+    
+    class GreedyAgent {
+        +get_action(state: GameState) Action
+    }
+    
+    class AStarAgent {
+        +get_action(state: GameState) Action
+    }
+    
+    class HumanAgent {
+        <<Agents>>
+    }
+
+    %% UI Module
+    class Renderer {
+        +int cell_size
+        +int grid_size
+        +Surface screen
+        +draw_state(state: GameState, flip: bool)
+        +draw_visited_cells(visited_cells: list, flip: bool)
+        +draw_path(path: list, flip: bool)
+        +handle_events() bool
+        +quit()
+    }
+
+    class Visualizer {
+        +Renderer renderer
+        +animate_search(state: GameState, visited_log: list, path: list, speed: float) bool
+    }
+
+    %% Maps Module
+    class MapLoader {
+        <<Maps>>
+        +load_level(json_file) GameState
+    }
+
+    %% Inheritance Relationships (Strategy Pattern)
+    BaseAgent <|-- BFSAgent
+    BaseAgent <|-- DFSAgent
+    BaseAgent <|-- GreedyAgent
+    BaseAgent <|-- AStarAgent
+    BaseAgent <|-- HumanAgent
+    
+    %% Dependency Relationships
+    BaseAgent ..> GameState : uses
+    BaseAgent ..> Action : returns
+    GameState ..> Action : mapped by
+    
+    %% Aggregation / Association Relationships
+    Visualizer o-- Renderer : contains
+    Visualizer ..> GameState : displays
+    Renderer ..> GameState : displays
+    
+    GameEngine o-- GameState : manages
+    GameEngine o-- BaseAgent : executes

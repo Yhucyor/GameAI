@@ -3,13 +3,13 @@ from core.game_state import GameState
 
 # Định nghĩa các màu sắc cơ bản sử dụng bảng mã màu RGB (Red, Green, Blue)
 COLORS = {
-    'background': (30, 30, 30),      # Nền màu xám đen (Gần giống mã HEX #1E1E1E)
-    'grid': (70, 70, 70),            # Viền lưới màu xám nhạt hơn một chút
-    'wall': (120, 120, 120),         # Màu xám trung tính cho chướng ngại vật/tường
+    'background': (245, 245, 245),   # Màu nền lưới (Xám nhạt)
+    'grid': (210, 210, 210),         # Đường kẻ ô
+    'wall': (60, 64, 67),            # Màu tường (Đen xám)
     'jerry': (139, 69, 19),          # Màu nâu (SaddleBrown) tượng trưng cho Chuột
     'cat': (100, 100, 255),          # Màu xanh dương đại diện cho Mèo
-    'cheese': (255, 215, 0),         # Màu vàng (Gold) cho Pho mát
-    'visited': (150, 150, 255)       # Màu xanh dương nhạt cho các ô mà thuật toán đã loang qua
+    'cheese': (255, 193, 7),         # Miếng Pho mát (Vàng)
+    'visited': (178, 223, 219)       # Các ô thuật toán lướt qua (Xanh ngọc nhạt)
 }
 
 class Renderer:
@@ -104,7 +104,7 @@ class Renderer:
             pygame.display.flip()
 
     def draw_path(self, path: list, flip=True):
-        """Vẽ một đường kẻ màu đỏ minh họa con đường di chuyển liên tục từ đầu đến cuối."""
+        """Vẽ một đường kẻ màu xanh lá minh họa con đường di chuyển liên tục từ đầu đến cuối."""
         if not path or len(path) < 2:
             return
             
@@ -116,7 +116,7 @@ class Renderer:
             points.append((center_x, center_y))
             
         # Vẽ một đường đa giác (lines) đi qua danh sách điểm (points), màu đỏ, độ dày 4
-        pygame.draw.lines(self.screen, (255, 100, 100), False, points, 4)
+        pygame.draw.lines(self.screen, (76, 175, 80), False, points, 4)
         
         if flip:
             pygame.display.flip()
