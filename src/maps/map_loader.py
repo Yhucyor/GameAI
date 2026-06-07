@@ -58,30 +58,10 @@ class GameMap:
         self.zones = data.get('zones', [])
         self.env_params = data.get('environment_params', {})
 
-    def get_neighbors(self, x, y):
-        """
-        Lấy danh sách các ô kề cạnh (Trên, Dưới, Trái, Phải) có thể đi được.
-        Hỗ trợ cho các thuật toán tìm kiếm (BFS, DFS, UCS, A*, ...).
-        """
-        neighbors = []
-        directions = [(0, -1), (0, 1), (-1, 0), (1, 0)]
-        for dx, dy in directions:
-            nx, ny = x + dx, y + dy
-            if 0 <= nx < self.width and 0 <= ny < self.height:
-                tile = self.grid[ny][nx]
-                if tile.walkable:
-                    neighbors.append(tile)
-        return neighbors
-
     def get_entity_by_type(self, entity_type):
         """Lấy danh sách thực thể theo loại (vd: 'jerry', 'cheese', 'door')"""
         return [e for e in self.entities if e.type == entity_type]
 
-    def is_walkable(self, x, y):
-        """Kiểm tra xem tọa độ (x, y) có thể đi vào được không"""
-        if 0 <= x < self.width and 0 <= y < self.height:
-            return self.grid[y][x].walkable
-        return False
 
 # ----- Đoạn mã test thử (Có thể xóa khi tích hợp) -----
 if __name__ == "__main__":
