@@ -23,6 +23,8 @@ from agents.algorithms.ucs_agent import UCSAgent
 def animate_with_dynamic_speed(renderer, state, visited_log, path, title):
     """Vẽ quá trình thuật toán loang, có thể tăng giảm tốc độ trực tiếp."""
     speed = 0.05
+    if os.environ.get('SDL_VIDEODRIVER') == 'dummy':
+        speed = 0.0
     drawn_visited = []
     
     if not pygame.font.get_init():
@@ -159,6 +161,8 @@ def simulate_agent_decision():
         pygame.display.flip()
         
         print("\n=> Mô phỏng kết thúc! Vui lòng bấm [X] trên cửa sổ Game để đóng.")
+        if os.environ.get('SDL_VIDEODRIVER') == 'dummy':
+            is_running = False
         while is_running:
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
