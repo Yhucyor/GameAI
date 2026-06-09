@@ -73,26 +73,45 @@ class MainApp:
         self.project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         self.assets_dir = os.path.join(self.project_root, "Assets")
 
-        self.bg_tom = None
-        self.bg_jerry = None
-        self.bg_grass = None
-        
+        # Tạo fallback background (Lợp cỏ GrassField)
+        self.fallback_bg = pygame.Surface((self.width, self.height))
         grass_path = os.path.join(self.assets_dir, "GrassField.png")
         if os.path.exists(grass_path):
-            self.bg_grass = pygame.image.load(grass_path).convert()
-            self.bg_grass = pygame.transform.scale(self.bg_grass, (80, 80))
-            
-        tom_path = os.path.join(self.assets_dir, "Tom", "Running", "Tom_Running_East_1.png")
-        if not os.path.exists(tom_path):
-            tom_path = os.path.join(self.assets_dir, "Tom", "Running", "Tom_Running_1.png")
-        if os.path.exists(tom_path):
-            self.bg_tom = pygame.image.load(tom_path).convert_alpha()
-            self.bg_tom = pygame.transform.scale(self.bg_tom, (120, 120))
-            
-        jerry_path = os.path.join(self.assets_dir, "Jerry", "Running", "Jeery_Running_1.png")
-        if os.path.exists(jerry_path):
-            self.bg_jerry = pygame.image.load(jerry_path).convert_alpha()
-            self.bg_jerry = pygame.transform.scale(self.bg_jerry, (80, 80))
+            grass_tile = pygame.image.load(grass_path).convert()
+            grass_tile = pygame.transform.scale(grass_tile, (80, 80))
+            for x in range(0, self.width, 80):
+                for y in range(0, self.height, 80):
+                    self.fallback_bg.blit(grass_tile, (x, y))
+            # Làm mờ một chút
+            dark_overlay = pygame.Surface((self.width, self.height))
+            dark_overlay.fill((10, 20, 15))
+            dark_overlay.set_alpha(150)
+            self.fallback_bg.blit(dark_overlay, (0, 0))
+        else:
+            self.fallback_bg.fill((20, 30, 25))
+
+        # 1. Main Menu BG
+        main_bg_path = os.path.join(self.assets_dir, "main_menu_bg.png")
+        if os.path.exists(main_bg_path):
+            self.bg_main_menu = pygame.transform.scale(pygame.image.load(main_bg_path).convert(), (self.width, self.height))
+        else:
+            self.bg_main_menu = self.fallback_bg
+
+        # 2. Map Select BG
+        map_bg_path = os.path.join(self.assets_dir, "map_select_bg.png")
+        if os.path.exists(map_bg_path):
+            self.bg_map_select = pygame.transform.scale(pygame.image.load(map_bg_path).convert(), (self.width, self.height))
+        else:
+            self.bg_map_select = self.fallback_bg
+
+        # 3. Map Previews
+        self.map_previews = {}
+        for i in range(1, 7):
+            preview_path = os.path.join(self.assets_dir, f"map_preview_{i}.png")
+            if os.path.exists(preview_path):
+                self.map_previews[i] = pygame.image.load(preview_path).convert()
+            else:
+                self.map_previews[i] = self.fallback_bg
 
         # MAIN MENU BUTTONS
         btn_w, btn_h = 240, 50
@@ -118,22 +137,7 @@ class MainApp:
             
         self.btn_back_rect = pygame.Rect(30, 30, 120, 40)
 
-    def draw_pixel_bg(self):
-        if self.bg_grass:
-            for x in range(0, self.width, 80):
-                for y in range(0, self.height, 80):
-                    self.screen.blit(self.bg_grass, (x, y))
-            dark_overlay = pygame.Surface((self.width, self.height))
-            dark_overlay.fill((10, 20, 15))
-            dark_overlay.set_alpha(180)
-            self.screen.blit(dark_overlay, (0, 0))
-        else:
-            self.screen.fill((20, 30, 25))
-            
-        if self.bg_tom:
-            self.screen.blit(self.bg_tom, (350, 350))
-        if self.bg_jerry:
-            self.screen.blit(self.bg_jerry, (550, 370))
+
 
     def draw_pixel_button(self, rect, text, is_hover, is_active=False):
         bg_color = (60, 100, 70) if is_hover else (40, 70, 50)
@@ -155,7 +159,7 @@ class MainApp:
         self.screen.blit(text_surf, text_surf.get_rect(center=rect.center))
 
     def draw_main_menu(self, mouse_pos):
-        self.draw_pixel_bg()
+        self.screen.blit(self.bg_main_menu, (0, 0))
         
         title_text = "TOM & JERRY"
         shadow_surf = self.font_title.render(title_text, False, (10, 20, 15))
@@ -174,7 +178,7 @@ class MainApp:
         pygame.display.flip()
 
     def draw_map_select(self, mouse_pos):
-        self.screen.fill((30, 45, 60)) 
+        self.screen.blit(self.bg_map_select, (0, 0)) 
         
         title_surf = self.font_title.render("CHOOSE MAP", False, (255, 255, 255))
         self.screen.blit(title_surf, title_surf.get_rect(center=(self.width//2, 80)))
@@ -192,9 +196,9 @@ class MainApp:
             pygame.draw.rect(self.screen, border_color, rect, 4)
             
             preview_rect = pygame.Rect(rect.x + 10, rect.y + 10, rect.width - 20, rect.height - 50)
-            pygame.draw.rect(self.screen, (20, 30, 45), preview_rect)
-            pygame.draw.line(self.screen, (40, 60, 80), (preview_rect.left, preview_rect.centery), (preview_rect.right, preview_rect.centery), 2)
-            pygame.draw.line(self.screen, (40, 60, 80), (preview_rect.centerx, preview_rect.top), (preview_rect.centerx, preview_rect.bottom), 2)
+            preview_img = pygame.transform.scale(self.map_previews[lvl], (preview_rect.width, preview_rect.height))
+            self.screen.blit(preview_img, preview_rect.topleft)
+            pygame.draw.rect(self.screen, (40, 60, 80), preview_rect, 2)
             
             lvl_name = f"Level {lvl}"
             if lvl == 1: lvl_name = "Nhà Bếp"
