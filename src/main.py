@@ -45,15 +45,14 @@ class MainApp:
         pygame.font.init()
         self.width, self.height = 800, 600
         self.screen = pygame.display.set_mode((self.width, self.height))
-        pygame.display.set_caption("Tom & Jerry: AI Escape - Console Launcher")
+        pygame.display.set_caption("Tom & Jerry: AI Escape - Pixel Art")
         
-        # Sử dụng Segoe UI chuẩn tiếng Việt cực đẹp
-        self.font_title = pygame.font.SysFont("Segoe UI", 34, bold=True)
-        self.font_subtitle = pygame.font.SysFont("Segoe UI", 18, bold=True)
-        self.font_btn = pygame.font.SysFont("Segoe UI", 15, bold=True)
-        self.font_info = pygame.font.SysFont("Segoe UI", 13, bold=True)
+        # Pixel-style fonts (Courier New)
+        self.font_title = pygame.font.SysFont("Courier New", 70, bold=True)
+        self.font_btn = pygame.font.SysFont("Courier New", 28, bold=True)
+        self.font_info = pygame.font.SysFont("Courier New", 18, bold=True)
         
-        self.state = "MENU"
+        self.state = "MAIN_MENU" 
         self.selected_level = 1
         
         self.level_algos = {
@@ -61,9 +60,8 @@ class MainApp:
             2: ["BFS", "DFS", "UCS"],
             3: ["Hill Climbing", "Simulated Annealing", "Local Beam Search"]
         }
-
         
-        # Khởi tạo âm thanh
+        # Âm thanh
         self.sound_manager = SoundManager.get_instance()
         self.sound_manager.load_sfx("scan", "scan.wav")
         self.sound_manager.load_sfx("success", "success.wav")
@@ -72,329 +70,188 @@ class MainApp:
         self.engine = None
         self.renderer = None
 
-        # Tải Assets
         self.project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         self.assets_dir = os.path.join(self.project_root, "Assets")
 
-        # 1. Sprite đứng yên trong Preview Card
-        self.menu_jerry_stand = []
-        jerry_stand_dir = os.path.join(self.assets_dir, "Jerry", "Standing")
-        if os.path.exists(jerry_stand_dir):
-            files = sorted(glob.glob(os.path.join(jerry_stand_dir, "*.png")))
-            for f in files:
-                try:
-                    img = pygame.image.load(f).convert_alpha()
-                    self.menu_jerry_stand.append(img)
-                except Exception as e:
-                    print(e)
-                    
-        self.menu_tom_stand = []
-        tom_stand_dir = os.path.join(self.assets_dir, "Tom", "Standing")
-        if os.path.exists(tom_stand_dir):
-            files = sorted(glob.glob(os.path.join(tom_stand_dir, "*.png")))
-            for f in files:
-                try:
-                    img = pygame.image.load(f).convert_alpha()
-                    self.menu_tom_stand.append(img)
-                except Exception as e:
-                    print(e)
-
-        # 2. Sprite chạy cho Perspective Synthwave Grid
-        self.menu_jerry_run = []
-        jerry_run_dir = os.path.join(self.assets_dir, "Jerry", "Running")
-        if os.path.exists(jerry_run_dir):
-            files = sorted(glob.glob(os.path.join(jerry_run_dir, "*.png")))
-            for f in files:
-                try:
-                    img = pygame.image.load(f).convert_alpha()
-                    img = pygame.transform.scale(img, (60, 60))
-                    self.menu_jerry_run.append(img)
-                except Exception as e:
-                    print(e)
-
-        self.menu_tom_run = []
-        tom_run_dir = os.path.join(self.assets_dir, "Tom", "Running")
-        if os.path.exists(tom_run_dir):
-            files = sorted(glob.glob(os.path.join(tom_run_dir, "Tom_Running_East_*.png")))
-            if not files:
-                files = sorted(glob.glob(os.path.join(tom_run_dir, "Tom_Running_*.png")))
-            for f in files:
-                try:
-                    img = pygame.image.load(f).convert_alpha()
-                    img = pygame.transform.scale(img, (72, 72))
-                    self.menu_tom_run.append(img)
-                except Exception as e:
-                    print(e)
-
-        # Tọa độ đuổi bắt
-        self.chase_jerry_x = -50
-        self.chase_y = 350 # Chạy trên lưới 3D
-
-        # Cấu trúc Lưới perspective chuyển động (Synthwave Grid)
-        self.grid_offset = 0.0
-
-        # Tọa độ các nút dạng Slanted (Hình bình hành nghiêng)
-        self.level_buttons = {
-            1: pygame.Rect(40, 85, 140, 36),
-            2: pygame.Rect(195, 85, 140, 36),
-            3: pygame.Rect(350, 85, 140, 36)
-        }
-        self.algo_buttons_rects = [
-            pygame.Rect(40, 145, 155, 36),
-            pygame.Rect(210, 145, 165, 36),
-            pygame.Rect(390, 145, 165, 36)
-        ]
+        self.bg_tom = None
+        self.bg_jerry = None
+        self.bg_grass = None
         
-        # Nút Play
-        self.play_rect = pygame.Rect(280, 480, 240, 55)
-
-    def draw_synthwave_grid(self):
-        """Vẽ sàn lưới 3D Perspective chuyển động liên tục cực kỳ hiện đại."""
-        horizon_y = 210
-        
-        # Vẽ bầu trời phía trên đường chân trời
-        for y in range(horizon_y):
-            t = y / horizon_y
-            r = int(12 * (1 - t) + 8 * t)
-            g = int(8 * (1 - t) + 5 * t)
-            b = int(24 * (1 - t) + 12 * t)
-            pygame.draw.line(self.screen, (r, g, b), (0, y), (self.width, y))
+        grass_path = os.path.join(self.assets_dir, "GrassField.png")
+        if os.path.exists(grass_path):
+            self.bg_grass = pygame.image.load(grass_path).convert()
+            self.bg_grass = pygame.transform.scale(self.bg_grass, (80, 80))
             
-        # Nền đất tối dưới đường chân trời
-        floor_rect = pygame.Rect(0, horizon_y, self.width, self.height - horizon_y)
-        pygame.draw.rect(self.screen, (8, 6, 15), floor_rect)
-        
-        # Tia laser đường chân trời (Neon Pink)
-        pygame.draw.line(self.screen, (255, 64, 129), (0, horizon_y), (self.width, horizon_y), 3)
-        
-        # Đường chéo chiều sâu (Perspective lines)
-        num_lines = 16
-        horizon_center_x = self.width // 2
-        for i in range(num_lines + 1):
-            x_bottom = (i / num_lines) * self.width
-            pygame.draw.line(self.screen, (60, 25, 85), (horizon_center_x, horizon_y), (x_bottom, self.height), 2)
+        tom_path = os.path.join(self.assets_dir, "Tom", "Running", "Tom_Running_East_1.png")
+        if not os.path.exists(tom_path):
+            tom_path = os.path.join(self.assets_dir, "Tom", "Running", "Tom_Running_1.png")
+        if os.path.exists(tom_path):
+            self.bg_tom = pygame.image.load(tom_path).convert_alpha()
+            self.bg_tom = pygame.transform.scale(self.bg_tom, (120, 120))
             
-        # Đường kẻ ngang co cụm theo chiều sâu chuyển động
-        self.grid_offset += 0.015
-        if self.grid_offset >= 1.0:
-            self.grid_offset = 0.0
-            
-        for i in range(12):
-            t = (i + self.grid_offset) / 12
-            y = horizon_y + (self.height - horizon_y) * (t ** 2.5) # Khoảng cách giãn dần ra
-            intensity = int(85 * (t ** 2.2)) # Càng xa càng mờ
-            color = (intensity, int(intensity * 0.2), intensity + 30)
-            pygame.draw.line(self.screen, color, (0, int(y)), (self.width, int(y)), 1)
+        jerry_path = os.path.join(self.assets_dir, "Jerry", "Running", "Jeery_Running_1.png")
+        if os.path.exists(jerry_path):
+            self.bg_jerry = pygame.image.load(jerry_path).convert_alpha()
+            self.bg_jerry = pygame.transform.scale(self.bg_jerry, (80, 80))
 
-    def draw_slanted_button(self, rect, label, is_active, is_hover, is_disabled=False):
-        """Vẽ nút bấm hình bình hành nghiêng phong cách Esports."""
-        x, y, w, h = rect.x, rect.y, rect.width, rect.height
-        slant = 12
+        # MAIN MENU BUTTONS
+        btn_w, btn_h = 240, 50
+        start_x, start_y = 50, 250
+        spacing = 70
+        self.btn_play_rect = pygame.Rect(start_x, start_y, btn_w, btn_h)
+        self.btn_map_rect = pygame.Rect(start_x, start_y + spacing, btn_w, btn_h)
+        self.btn_exit_rect = pygame.Rect(start_x, start_y + spacing*2, btn_w, btn_h)
         
-        pts = [
-            (x + slant, y),
-            (x + w, y),
-            (x + w - slant, y + h),
-            (x, y + h)
-        ]
+        # MAP SELECT GRID (2x3)
+        self.map_grid_rects = {}
+        grid_w, grid_h = 200, 140
+        gap_x, gap_y = 30, 40
+        grid_start_x = (self.width - (3*grid_w + 2*gap_x)) // 2
+        grid_start_y = 180
         
-        if is_disabled:
-            bg_color = (25, 25, 30, 80)
-            border_color = (45, 45, 50, 100)
-            text_color = COLORS['text_dim']
-        elif is_active:
-            bg_color = (0, 229, 255, 50)
-            border_color = (0, 229, 255, 255)
-            text_color = COLORS['title']
-        elif is_hover:
-            bg_color = (255, 64, 129, 50)
-            border_color = (255, 64, 129, 255)
-            text_color = COLORS['text']
+        for i in range(6):
+            row = i // 3
+            col = i % 3
+            x = grid_start_x + col * (grid_w + gap_x)
+            y = grid_start_y + row * (grid_h + gap_y)
+            self.map_grid_rects[i+1] = pygame.Rect(x, y, grid_w, grid_h)
+            
+        self.btn_back_rect = pygame.Rect(30, 30, 120, 40)
+
+    def draw_pixel_bg(self):
+        if self.bg_grass:
+            for x in range(0, self.width, 80):
+                for y in range(0, self.height, 80):
+                    self.screen.blit(self.bg_grass, (x, y))
+            dark_overlay = pygame.Surface((self.width, self.height))
+            dark_overlay.fill((10, 20, 15))
+            dark_overlay.set_alpha(180)
+            self.screen.blit(dark_overlay, (0, 0))
         else:
-            bg_color = (35, 30, 55, 180)
-            border_color = (70, 60, 95, 180)
-            text_color = COLORS['text']
+            self.screen.fill((20, 30, 25))
             
-        surf = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
-        pygame.draw.polygon(surf, bg_color, pts)
-        pygame.draw.polygon(surf, border_color, pts, width=2)
-        
-        # Thanh nhấn nổi bật nhỏ ở cạnh trái nghiêng
-        if (is_active or is_hover) and not is_disabled:
-            accent_pts = [
-                (x + slant // 2, y + 2),
-                (x + slant, y + 2),
-                (x + slant // 2, y + h - 2),
-                (x, y + h - 2)
-            ]
-            pygame.draw.polygon(surf, border_color, accent_pts)
-            
-        self.screen.blit(surf, (0, 0))
-        
-        # Text
-        text_surf = self.font_btn.render(label, True, text_color)
-        text_rect = text_surf.get_rect(center=(x + w // 2, y + h // 2))
-        self.screen.blit(text_surf, text_rect)
+        if self.bg_tom:
+            self.screen.blit(self.bg_tom, (350, 350))
+        if self.bg_jerry:
+            self.screen.blit(self.bg_jerry, (550, 370))
 
-    def draw_slanted_start_button(self, mouse_pos):
-        """Vẽ nút khởi động lớn nghiêng phát sáng theo nhịp."""
-        x, y, w, h = self.play_rect.x, self.play_rect.y, self.play_rect.width, self.play_rect.height
-        is_hover = self.play_rect.collidepoint(mouse_pos)
-        
-        pulse = int(5 * (1 + math.sin(pygame.time.get_ticks() * 0.007)))
-        base_color = COLORS['play_hover'] if is_hover else COLORS['play_btn']
-        
-        slant = 15
-        
-        # Quầng sáng ngoài hình bình hành
-        for i in range(3):
-            alpha = 90 - i * 30 - pulse * 4
-            if alpha > 0:
-                surf = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
-                glow_pts = [
-                    (x + slant - i * 2 - pulse, y - i * 2 - pulse),
-                    (x + w + i * 2 + pulse, y - i * 2 - pulse),
-                    (x + w - slant + i * 2 + pulse, y + h + i * 2 + pulse),
-                    (x - i * 2 - pulse, y + h + i * 2 + pulse)
-                ]
-                pygame.draw.polygon(surf, (255, 64, 129, alpha), glow_pts)
-                self.screen.blit(surf, (0, 0))
-                
-        # Thân nút chính
-        pts = [
-            (x + slant, y),
-            (x + w, y),
-            (x + w - slant, y + h),
-            (x, y + h)
-        ]
-        pygame.draw.polygon(self.screen, base_color, pts)
-        pygame.draw.polygon(self.screen, (255, 255, 255), pts, width=2)
-        
-        # Text
-        play_text = "BẮT ĐẦU CHƠI"
-        play_surf = self.font_subtitle.render(play_text, True, COLORS['text'])
-        self.screen.blit(play_surf, play_surf.get_rect(center=(x + w // 2, y + h // 2)))
-
-    def draw_preview_card(self):
-        """Vẽ thẻ Preview thông tin màn chơi góc bên phải trên."""
-        rect = pygame.Rect(570, 20, 205, 175)
-        
-        # Khung thẻ kính mờ
-        surf = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
-        surf.fill((20, 15, 30, 210))
-        pygame.draw.rect(surf, (90, 80, 130), (0, 0, rect.width, rect.height), width=2, border_radius=12)
-        self.screen.blit(surf, rect.topleft)
-        
-        # Tiêu đề card
-        title_text = f"MÀN CHƠI: LV {self.selected_level}"
-        title_surf = self.font_subtitle.render(title_text, True, COLORS['title'])
-        self.screen.blit(title_surf, (rect.left + 15, rect.top + 10))
-        
-        # Mô tả
-        desc_lines = []
-        if self.selected_level == 1:
-            desc_lines = ["Bản đồ: Nhà Bếp", "Mục tiêu: Phô Mai", "Độ phức tạp: Thấp", "(Tìm kiếm mù)"]
-        elif self.selected_level == 2:
-            desc_lines = ["Bản đồ: Phòng Khách", "Mục tiêu: Phô Mai", "Độ phức tạp: Vừa", "(Tìm kiếm mù)"]
-        else:
-            desc_lines = ["Bản đồ: Mái Nhà", "Mục tiêu: Ống Khói", "Độ phức tạp: Cao", "(Tìm kiếm cục bộ)"]
+    def draw_pixel_button(self, rect, text, is_hover, is_active=False):
+        bg_color = (60, 100, 70) if is_hover else (40, 70, 50)
+        border_color = (200, 220, 200) if is_hover else (150, 170, 150)
+        if is_active:
+            bg_color = (80, 130, 90)
+            border_color = (255, 255, 255)
             
-        for idx, line in enumerate(desc_lines):
-            line_surf = self.font_info.render(line, True, COLORS['text'] if idx < 2 else COLORS['text_dim'])
-            self.screen.blit(line_surf, (rect.left + 15, rect.top + 42 + idx * 20))
-            
-        # Nhân vật hoạt ảnh thu nhỏ hiển thị trong thẻ preview
-        if self.selected_level in [1, 2] and self.menu_jerry_stand:
-            frame = (pygame.time.get_ticks() // 150) % len(self.menu_jerry_stand)
-            img = pygame.transform.scale(self.menu_jerry_stand[frame], (50, 50))
-            self.screen.blit(img, (rect.right - 65, rect.top + 10))
-        elif self.selected_level == 3 and self.menu_tom_stand:
-            frame = (pygame.time.get_ticks() // 150) % len(self.menu_tom_stand)
-            img = pygame.transform.scale(self.menu_tom_stand[frame], (55, 55))
-            self.screen.blit(img, (rect.right - 65, rect.top + 8))
+        pygame.draw.rect(self.screen, bg_color, rect)
+        pygame.draw.rect(self.screen, border_color, rect, 4)
+        
+        shadow_rect = pygame.Rect(rect.x + 4, rect.y + rect.height, rect.width, 4)
+        pygame.draw.rect(self.screen, (20, 40, 25), shadow_rect)
+        shadow_rect_r = pygame.Rect(rect.x + rect.width, rect.y + 4, 4, rect.height)
+        pygame.draw.rect(self.screen, (20, 40, 25), shadow_rect_r)
 
-    def draw_menu(self, mouse_pos):
-        # 1. Vẽ sàn lưới perspective chuyển động
-        self.draw_synthwave_grid()
+        text_color = (255, 255, 255) if is_hover else (220, 220, 220)
+        text_surf = self.font_btn.render(text, False, text_color)
+        self.screen.blit(text_surf, text_surf.get_rect(center=rect.center))
+
+    def draw_main_menu(self, mouse_pos):
+        self.draw_pixel_bg()
         
-        # 2. Vẽ Tiêu đề chính góc trái
-        # Glow tiêu đề
-        for dx, dy in [(-2, 0), (2, 0), (0, -2), (0, 2)]:
-            glow_surf = self.font_title.render("TOM & JERRY: AI ESCAPE", True, COLORS['title_glow'])
-            self.screen.blit(glow_surf, (40 + dx, 25 + dy))
-        main_title = self.font_title.render("TOM & JERRY: AI ESCAPE", True, COLORS['text'])
-        self.screen.blit(main_title, (40, 25))
+        title_text = "TOM & JERRY"
+        shadow_surf = self.font_title.render(title_text, False, (10, 20, 15))
+        self.screen.blit(shadow_surf, (54, 84))
+        title_surf = self.font_title.render(title_text, False, (245, 245, 245))
+        self.screen.blit(title_surf, (50, 80))
         
-        # 3. Vẽ Nhãn phân nhóm
-        lvl_lbl = self.font_info.render("MÀN CHƠI:", True, COLORS['title'])
-        self.screen.blit(lvl_lbl, (40, 68))
+        subtitle = "AI ESCAPE"
+        sub_surf = self.font_btn.render(subtitle, False, (180, 220, 180))
+        self.screen.blit(sub_surf, (55, 140))
         
-        algo_lbl = self.font_info.render("CÁC THUẬT TOÁN AI SẼ PHÂN TÍCH TRONG GAME (F3 ĐỂ GỌI AI):", True, COLORS['title'])
-        self.screen.blit(algo_lbl, (40, 128))
+        self.draw_pixel_button(self.btn_play_rect, "NEW GAME", self.btn_play_rect.collidepoint(mouse_pos))
+        self.draw_pixel_button(self.btn_map_rect, "CHOOSE MAP", self.btn_map_rect.collidepoint(mouse_pos))
+        self.draw_pixel_button(self.btn_exit_rect, "EXIT", self.btn_exit_rect.collidepoint(mouse_pos))
         
-        # 4. Vẽ các Nút bấm Level
-        for lvl, rect in self.level_buttons.items():
-            is_active = (self.selected_level == lvl)
+        pygame.display.flip()
+
+    def draw_map_select(self, mouse_pos):
+        self.screen.fill((30, 45, 60)) 
+        
+        title_surf = self.font_title.render("CHOOSE MAP", False, (255, 255, 255))
+        self.screen.blit(title_surf, title_surf.get_rect(center=(self.width//2, 80)))
+        
+        self.draw_pixel_button(self.btn_back_rect, "BACK", self.btn_back_rect.collidepoint(mouse_pos))
+        
+        for lvl, rect in self.map_grid_rects.items():
             is_hover = rect.collidepoint(mouse_pos)
+            is_active = (self.selected_level == lvl)
+            
+            bg_color = (60, 90, 120) if is_hover else (45, 65, 90)
+            border_color = (255, 215, 0) if is_active else ((150, 180, 210) if is_hover else (100, 130, 160))
+            
+            pygame.draw.rect(self.screen, bg_color, rect)
+            pygame.draw.rect(self.screen, border_color, rect, 4)
+            
+            preview_rect = pygame.Rect(rect.x + 10, rect.y + 10, rect.width - 20, rect.height - 50)
+            pygame.draw.rect(self.screen, (20, 30, 45), preview_rect)
+            pygame.draw.line(self.screen, (40, 60, 80), (preview_rect.left, preview_rect.centery), (preview_rect.right, preview_rect.centery), 2)
+            pygame.draw.line(self.screen, (40, 60, 80), (preview_rect.centerx, preview_rect.top), (preview_rect.centerx, preview_rect.bottom), 2)
+            
             lvl_name = f"Level {lvl}"
-            if lvl == 1: lvl_name += ": Nhà Bếp"
-            elif lvl == 2: lvl_name += ": P. Khách"
-            elif lvl == 3: lvl_name += ": Ống Khói"
-            self.draw_slanted_button(rect, lvl_name, is_active, is_hover)
+            if lvl == 1: lvl_name = "Nhà Bếp"
+            elif lvl == 2: lvl_name = "P. Khách"
+            elif lvl == 3: lvl_name = "Ống Khói"
+            elif lvl > 3: lvl_name = "Locked"
+                
+            text_color = (255, 255, 255) if lvl <= 3 else (120, 120, 120)
+            name_surf = self.font_info.render(lvl_name, False, text_color)
+            self.screen.blit(name_surf, name_surf.get_rect(center=(rect.centerx, rect.bottom - 20)))
             
-        # 5. Vẽ các Nhãn Thuật toán (Chỉ hiển thị, không click được)
-        algos = self.level_algos[self.selected_level]
-        for idx, algo in enumerate(algos):
-            rect = self.algo_buttons_rects[idx]
-            # Luôn vẽ mờ/disabled vì người chơi không chọn thủ công
-            self.draw_slanted_button(rect, algo, is_active=False, is_hover=False, is_disabled=True)
-            
-        # 7. Vẽ thẻ Preview màn chơi
-        self.draw_preview_card()
-        
-        # 8. Cập nhật & Vẽ hoạt ảnh đuổi bắt chạy trên sàn lưới 3D
-        self.chase_jerry_x += 3.5
-        if self.chase_jerry_x > self.width + 120:
-            self.chase_jerry_x = -150
-            
-        chase_tom_x = self.chase_jerry_x - 100
-        
-        # Scale nhỏ dần theo chiều sâu ảo (3D effect)
-        # Tại y = 350, ta scale kích thước nhân vật hơi nhỏ để khớp độ sâu
-        if self.menu_jerry_run:
-            frame = (pygame.time.get_ticks() // 100) % len(self.menu_jerry_run)
-            self.screen.blit(self.menu_jerry_run[frame], (self.chase_jerry_x, self.chase_y))
-            
-        if self.menu_tom_run:
-            frame = (pygame.time.get_ticks() // 80) % len(self.menu_tom_run)
-            self.screen.blit(self.menu_tom_run[frame], (chase_tom_x, self.chase_y - 8))
-            
-        # 9. Nút START ở dưới cùng
-        self.draw_slanted_start_button(mouse_pos)
-        
+            if is_active:
+                star_surf = self.font_info.render("[X]", False, (255, 215, 0))
+                self.screen.blit(star_surf, (rect.x + 15, rect.y + 15))
+                
         pygame.display.flip()
 
     def run(self):
         clock = pygame.time.Clock()
         while True:
-            if self.state == "MENU":
+            if self.state == "MAIN_MENU":
                 mouse_pos = pygame.mouse.get_pos()
-                
                 for event in pygame.event.get():
                     if event.type == pygame.QUIT:
                         pygame.quit()
                         sys.exit()
                     elif event.type == pygame.MOUSEBUTTONDOWN:
                         if event.button == 1:
-                            # Click Level
-                            for lvl, rect in self.level_buttons.items():
-                                if rect.collidepoint(event.pos):
-                                    self.selected_level = lvl
-                            # Click Start
-                            if self.play_rect.collidepoint(event.pos):
+                            if self.btn_play_rect.collidepoint(event.pos):
                                 self.start_game()
-                                
-                self.draw_menu(mouse_pos)
+                            elif self.btn_map_rect.collidepoint(event.pos):
+                                self.state = "MAP_SELECT"
+                            elif self.btn_exit_rect.collidepoint(event.pos):
+                                pygame.quit()
+                                sys.exit()
+                self.draw_main_menu(mouse_pos)
+                clock.tick(60)
+                
+            elif self.state == "MAP_SELECT":
+                mouse_pos = pygame.mouse.get_pos()
+                for event in pygame.event.get():
+                    if event.type == pygame.QUIT:
+                        pygame.quit()
+                        sys.exit()
+                    elif event.type == pygame.KEYDOWN:
+                        if event.key == pygame.K_ESCAPE:
+                            self.state = "MAIN_MENU"
+                    elif event.type == pygame.MOUSEBUTTONDOWN:
+                        if event.button == 1:
+                            if self.btn_back_rect.collidepoint(event.pos):
+                                self.state = "MAIN_MENU"
+                            else:
+                                for lvl, rect in self.map_grid_rects.items():
+                                    if rect.collidepoint(event.pos) and lvl <= 3:
+                                        self.selected_level = lvl
+                                        self.state = "MAIN_MENU"
+                self.draw_map_select(mouse_pos)
                 clock.tick(60)
                 
             elif self.state == "PLAYING_MANUAL":
@@ -511,7 +368,7 @@ class MainApp:
             clock.tick(30)
             
         if self.state == "PLAYING_MANUAL":
-            self.state = "MENU"
+            self.state = "MAIN_MENU"
             self.screen = pygame.display.set_mode((self.width, self.height))
             pygame.display.set_caption("Tom & Jerry: AI Escape - Launcher")
 
@@ -681,7 +538,7 @@ class MainApp:
             else:
                 clock.tick(30)
 
-        self.state = "MENU"
+        self.state = "MAIN_MENU"
         self.screen = pygame.display.set_mode((self.width, self.height))
         pygame.display.set_caption("Tom & Jerry: AI Escape - Launcher")
 
