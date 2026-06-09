@@ -81,6 +81,11 @@ classDiagram
     }
 
     %% AI / Algorithms (Strategy Pattern)
+    class AIEvaluator {
+        <<Utility>>
+        +evaluate(algos, state, engine)$
+    }
+
     class BaseAgent {
         <<Abstract>>
         #_visited_log: list
@@ -99,7 +104,8 @@ classDiagram
     Visualizer --> SoundManager : Phát âm thanh quét
     GameEngine *-- GameState : Quản lý trạng thái
     
-    AppController ..> BaseAgent : Gọi thuật toán để duyệt
+    AppController ..> AIEvaluator : Yêu cầu chấm điểm thuật toán
+    AIEvaluator ..> BaseAgent : Gọi thuật toán để duyệt
     
     BaseAgent <|-- BFSAgent
     BaseAgent <|-- DFSAgent
@@ -123,13 +129,6 @@ Cấu trúc mã nguồn của chúng ta hiện tại đã đi theo **mô hình M
 1. **Tính mở rộng cao:** Dễ dàng bổ sung thuật toán AI mới (ví dụ A*) bằng cách kế thừa `BaseAgent`.
 2. **Tuân thủ Single Responsibility (SRP):** Việc diễn hoạt AI vòng lặp `while is_running` vốn dĩ rất phức tạp nay đã được tách hoàn toàn vào `Visualizer`, giúp `AppController` không bị quá tải.
 3. **Dễ test và chấm điểm:** Logic thuật toán tách biệt khỏi View, giúp test logic thuần túy trên Console (CLI).
-
-### Đề Xuất Nâng Cấp Cuối Cùng (Nếu muốn)
-Dù đã cực kỳ hoàn hảo, dự án vẫn còn 1 điểm có thể tinh chỉnh nếu bạn muốn đạt đến cảnh giới cao nhất của code sạch:
-
-**Tách Logic chấm điểm AI khỏi Controller**
-- **Vấn đề:** Hiện tại `AppController.run_ai_visualization_loop` vẫn đang ôm phần việc chạy vòng lặp để so sánh 6 thuật toán xem cái nào tìm ra đường ngắn nhất.
-- **Đề xuất:** Việc chấm điểm/so sánh này có thể tách ra thành class `AIEvaluator`. Controller chỉ việc lấy kết quả từ Evaluator rồi vứt sang cho Visualizer.
 
 ### Kết luận
 Cấu trúc hiện tại đã **đạt chuẩn MVC mở rộng cực kỳ chặt chẽ** và rất dễ hiểu. Đây là một bộ khung lý tưởng để bảo vệ và báo cáo với giảng viên!
