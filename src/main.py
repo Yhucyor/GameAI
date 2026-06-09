@@ -21,7 +21,7 @@ from agents.algorithms.local_beam_search_agent import LocalBeamSearchAgent
 
 # Thiết lập đường dẫn tương đối để tìm thư mục maps
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-MAPS_DIR = os.path.join(os.path.dirname(BASE_DIR), "maps")
+MAPS_DIR = os.path.join(BASE_DIR, "maps")
 
 # Định nghĩa các màu sắc cho Menu cao cấp
 COLORS = {
@@ -54,14 +54,14 @@ class MainApp:
         self.font_info = pygame.font.SysFont("Segoe UI", 13, bold=True)
         
         self.state = "MENU"
-        self.selected_level = 1  # 1 hoặc 3
-        self.selected_mode = "MANUAL"  # "MANUAL" hoặc "AI"
+        self.selected_level = 1
         
         self.level_algos = {
             1: ["BFS", "DFS", "UCS"],
+            2: ["BFS", "DFS", "UCS"],
             3: ["Hill Climbing", "Simulated Annealing", "Local Beam Search"]
         }
-        self.selected_algo = "BFS"
+
         
         # Khởi tạo âm thanh
         self.sound_manager = SoundManager.get_instance()
@@ -135,12 +135,9 @@ class MainApp:
 
         # Tọa độ các nút dạng Slanted (Hình bình hành nghiêng)
         self.level_buttons = {
-            1: pygame.Rect(40, 85, 155, 36),
-            3: pygame.Rect(210, 85, 155, 36)
-        }
-        self.mode_buttons = {
-            "MANUAL": pygame.Rect(385, 85, 160, 36),
-            "AI": pygame.Rect(560, 85, 160, 36)
+            1: pygame.Rect(40, 85, 140, 36),
+            2: pygame.Rect(195, 85, 140, 36),
+            3: pygame.Rect(350, 85, 140, 36)
         }
         self.algo_buttons_rects = [
             pygame.Rect(40, 145, 155, 36),
@@ -274,7 +271,7 @@ class MainApp:
         pygame.draw.polygon(self.screen, (255, 255, 255), pts, width=2)
         
         # Text
-        play_text = "BẮT ĐẦU CHƠI" if self.selected_mode == "MANUAL" else "CHẠY MÔ PHỎNG"
+        play_text = "BẮT ĐẦU CHƠI"
         play_surf = self.font_subtitle.render(play_text, True, COLORS['text'])
         self.screen.blit(play_surf, play_surf.get_rect(center=(x + w // 2, y + h // 2)))
 
@@ -289,7 +286,7 @@ class MainApp:
         self.screen.blit(surf, rect.topleft)
         
         # Tiêu đề card
-        title_text = "MÀN CHƠI: LV 1" if self.selected_level == 1 else "MÀN CHƠI: LV 3"
+        title_text = f"MÀN CHƠI: LV {self.selected_level}"
         title_surf = self.font_subtitle.render(title_text, True, COLORS['title'])
         self.screen.blit(title_surf, (rect.left + 15, rect.top + 10))
         
@@ -297,6 +294,8 @@ class MainApp:
         desc_lines = []
         if self.selected_level == 1:
             desc_lines = ["Bản đồ: Nhà Bếp", "Mục tiêu: Phô Mai", "Độ phức tạp: Thấp", "(Tìm kiếm mù)"]
+        elif self.selected_level == 2:
+            desc_lines = ["Bản đồ: Phòng Khách", "Mục tiêu: Phô Mai", "Độ phức tạp: Vừa", "(Tìm kiếm mù)"]
         else:
             desc_lines = ["Bản đồ: Mái Nhà", "Mục tiêu: Ống Khói", "Độ phức tạp: Cao", "(Tìm kiếm cục bộ)"]
             
@@ -305,7 +304,7 @@ class MainApp:
             self.screen.blit(line_surf, (rect.left + 15, rect.top + 42 + idx * 20))
             
         # Nhân vật hoạt ảnh thu nhỏ hiển thị trong thẻ preview
-        if self.selected_level == 1 and self.menu_jerry_stand:
+        if self.selected_level in [1, 2] and self.menu_jerry_stand:
             frame = (pygame.time.get_ticks() // 150) % len(self.menu_jerry_stand)
             img = pygame.transform.scale(self.menu_jerry_stand[frame], (50, 50))
             self.screen.blit(img, (rect.right - 65, rect.top + 10))
@@ -330,37 +329,25 @@ class MainApp:
         lvl_lbl = self.font_info.render("MÀN CHƠI:", True, COLORS['title'])
         self.screen.blit(lvl_lbl, (40, 68))
         
-        mode_lbl = self.font_info.render("CHẾ ĐỘ:", True, COLORS['title'])
-        self.screen.blit(mode_lbl, (385, 68))
-        
-        algo_lbl = self.font_info.render("THUẬT TOÁN AI PHÂN TÍCH:", True, COLORS['title'])
+        algo_lbl = self.font_info.render("CÁC THUẬT TOÁN AI SẼ PHÂN TÍCH TRONG GAME (F3 ĐỂ GỌI AI):", True, COLORS['title'])
         self.screen.blit(algo_lbl, (40, 128))
         
         # 4. Vẽ các Nút bấm Level
         for lvl, rect in self.level_buttons.items():
             is_active = (self.selected_level == lvl)
             is_hover = rect.collidepoint(mouse_pos)
-            lvl_name = "Level 1: Nhà Bếp" if lvl == 1 else "Level 3: Ống Khói"
+            lvl_name = f"Level {lvl}"
+            if lvl == 1: lvl_name += ": Nhà Bếp"
+            elif lvl == 2: lvl_name += ": P. Khách"
+            elif lvl == 3: lvl_name += ": Ống Khói"
             self.draw_slanted_button(rect, lvl_name, is_active, is_hover)
             
-        # 5. Vẽ các Nút bấm Chế độ
-        for mode, rect in self.mode_buttons.items():
-            is_active = (self.selected_mode == mode)
-            is_hover = rect.collidepoint(mouse_pos)
-            label = "Chơi Thủ Công" if mode == "MANUAL" else "Mô Phỏng AI"
-            self.draw_slanted_button(rect, label, is_active, is_hover)
-            
-        # 6. Vẽ các Nút bấm Thuật toán
+        # 5. Vẽ các Nhãn Thuật toán (Chỉ hiển thị, không click được)
         algos = self.level_algos[self.selected_level]
-        self.algo_buttons = {}
         for idx, algo in enumerate(algos):
             rect = self.algo_buttons_rects[idx]
-            self.algo_buttons[algo] = rect
-            
-            is_disabled = (self.selected_mode != "AI")
-            is_active = (self.selected_algo == algo and not is_disabled)
-            is_hover = rect.collidepoint(mouse_pos)
-            self.draw_slanted_button(rect, algo, is_active, is_hover, is_disabled)
+            # Luôn vẽ mờ/disabled vì người chơi không chọn thủ công
+            self.draw_slanted_button(rect, algo, is_active=False, is_hover=False, is_disabled=True)
             
         # 7. Vẽ thẻ Preview màn chơi
         self.draw_preview_card()
@@ -403,16 +390,6 @@ class MainApp:
                             for lvl, rect in self.level_buttons.items():
                                 if rect.collidepoint(event.pos):
                                     self.selected_level = lvl
-                                    self.selected_algo = self.level_algos[lvl][0]
-                            # Click Chế độ
-                            for mode, rect in self.mode_buttons.items():
-                                if rect.collidepoint(event.pos):
-                                    self.selected_mode = mode
-                            # Click thuật toán
-                            if self.selected_mode == "AI":
-                                for algo, rect in self.algo_buttons.items():
-                                    if rect.collidepoint(event.pos):
-                                        self.selected_algo = algo
                             # Click Start
                             if self.play_rect.collidepoint(event.pos):
                                 self.start_game()
@@ -435,10 +412,7 @@ class MainApp:
         self.engine = GameEngine(map_path)
         self.renderer = Renderer(cell_size=40, grid_size=self.engine.state.grid_size)
         
-        if self.selected_mode == "MANUAL":
-            self.state = "PLAYING_MANUAL"
-        else:
-            self.state = "PLAYING_AI"
+        self.state = "PLAYING_MANUAL"
 
     def run_manual_game_loop(self, clock):
         running = True
@@ -455,6 +429,10 @@ class MainApp:
                 elif event.type == pygame.KEYDOWN:
                     if event.key == pygame.K_ESCAPE:
                         running = False
+                    elif event.key == pygame.K_F3:
+                        if not self.engine.state.is_win() and not self.engine.state.is_lose():
+                            self.state = "PLAYING_AI"
+                            running = False
                     
                     if not self.engine.state.is_win() and not self.engine.state.is_lose() and not message:
                         pos = self.engine.state.jerry_pos
@@ -522,53 +500,98 @@ class MainApp:
                     esc_surf = self.font_info.render("ESC: Quay lại Menu chính", True, COLORS['text'])
                     esc_rect = esc_surf.get_rect(center=(self.renderer.grid_size * self.renderer.cell_size // 2, 75))
                     self.renderer.screen.blit(esc_surf, esc_rect)
+                else:
+                    # In game hint cho AI
+                    hint_surf = self.font_info.render("Nhấn F3 để Agent tìm đường tối ưu", True, (0, 229, 255))
+                    hint_rect = hint_surf.get_rect(center=(self.renderer.grid_size * self.renderer.cell_size // 2, self.renderer.grid_size * self.renderer.cell_size - 20))
+                    self.renderer.screen.blit(hint_surf, hint_rect)
 
                 pygame.display.flip()
 
             clock.tick(30)
             
-        self.state = "MENU"
-        self.screen = pygame.display.set_mode((self.width, self.height))
-        pygame.display.set_caption("Tom & Jerry: AI Escape - Launcher")
+        if self.state == "PLAYING_MANUAL":
+            self.state = "MENU"
+            self.screen = pygame.display.set_mode((self.width, self.height))
+            pygame.display.set_caption("Tom & Jerry: AI Escape - Launcher")
 
     def run_ai_visualization_loop(self, clock):
-        algo_name = self.selected_algo
+        algos = self.level_algos.get(self.selected_level, [])
         state = self.engine.state
         
-        agent = None
-        if algo_name == "BFS":
-            agent = BFSAgent()
-        elif algo_name == "DFS":
-            agent = DFSAgent()
-        elif algo_name == "UCS":
-            agent = UCSAgent()
-        elif algo_name == "Hill Climbing":
-            agent = HillClimbingAgent()
-        elif algo_name == "Simulated Annealing":
-            agent = SimulatedAnnealingAgent()
-        elif algo_name == "Local Beam Search":
-            agent = LocalBeamSearchAgent(k=3)
+        print(f"[AI Search] Agent dang suy nghi de chon thuat toan toi uu trong: {algos}...")
+        
+        best_algo_name = None
+        best_path = []
+        best_visited_log = []
+        
+        last_algo = None
+        last_path = []
+        last_visited = []
+        
+        for algo_name in algos:
+            agent = None
+            if algo_name == "BFS":
+                agent = BFSAgent()
+            elif algo_name == "DFS":
+                agent = DFSAgent()
+            elif algo_name == "UCS":
+                agent = UCSAgent()
+            elif algo_name == "Hill Climbing":
+                agent = HillClimbingAgent()
+            elif algo_name == "Simulated Annealing":
+                agent = SimulatedAnnealingAgent()
+            elif algo_name == "Local Beam Search":
+                agent = LocalBeamSearchAgent(k=3)
 
-        if not agent:
-            self.state = "MENU"
-            return
+            if not agent:
+                continue
 
-        print(f"[AI Search] Khoi chay {algo_name}...")
-        path = []
-        visited_log = []
-        success = False
-
-        if algo_name in ["BFS", "DFS", "UCS"]:
-            method_map = {"BFS": "_bfs", "DFS": "_dfs", "UCS": "_ucs"}
-            func = getattr(agent, method_map[algo_name])
-            path = func(state)
-            visited_log = agent.get_visited_log()
+            # Run search
+            if algo_name in ["BFS", "DFS", "UCS"]:
+                method_map = {"BFS": "_bfs", "DFS": "_dfs", "UCS": "_ucs"}
+                func = getattr(agent, method_map[algo_name])
+                path = func(state)
+                visited_log = agent.get_visited_log()
+            else:
+                _ = agent.get_action(state)
+                path = getattr(agent, '_current_path', [])
+                visited_log = agent.get_visited_log()
+                
+            last_algo = algo_name
+            last_path = path
+            last_visited = visited_log
+            
+            # Kiem tra ket qua thanh cong
             success = len(path) > 0
-        else:
-            _ = agent.get_action(state)
-            path = getattr(agent, '_current_path', [])
-            visited_log = agent.get_visited_log()
-            success = len(path) > 0 and path[-1] == state.cheese_pos
+            if algo_name not in ["BFS", "DFS", "UCS"]:
+                has_cheese = hasattr(state, 'cheese_pos') and path[-1] == state.cheese_pos
+                has_door = hasattr(self.engine, 'door_pos') and path[-1] == self.engine.door_pos
+                success = success and (has_cheese or has_door)
+                
+            # So sanh de tim duong di tot nhat
+            if success:
+                if not best_path or len(path) < len(best_path):
+                    best_path = path
+                    best_visited_log = visited_log
+                    best_algo_name = algo_name
+                    
+        if not best_algo_name:
+            # Khong tim duoc duong nao thi lay ket qua cuoi cung minh hoa cho that bai
+            best_algo_name = last_algo
+            best_path = last_path
+            best_visited_log = last_visited
+            
+        algo_name = best_algo_name or "Unknown"
+        path = best_path
+        visited_log = best_visited_log
+        success = len(path) > 0
+        if algo_name not in ["BFS", "DFS", "UCS"] and success:
+            has_cheese = hasattr(state, 'cheese_pos') and path[-1] == state.cheese_pos
+            has_door = hasattr(self.engine, 'door_pos') and path[-1] == self.engine.door_pos
+            success = has_cheese or has_door
+            
+        print(f"[AI Search] Agent chon thuat toan toi uu: {algo_name} voi do dai {len(path)}")
 
         speed = 0.05
         drawn_visited = []
