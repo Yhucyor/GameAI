@@ -1,106 +1,106 @@
 classDiagram
-    %% Core Module
-    class Action {
-        <<enumeration>>
-        UP
-        DOWN
-        LEFT
-        RIGHT
-        STAY
-    }
-
-    class GameState {
-        <<dataclass: frozen>>
-        +Tuple tom_pos
-        +Tuple jerry_pos
-        +FrozenSet walls
-        +Tuple cheese_pos
-        +int grid_size
-        +int turn
-        +int score
-        +dict costs
-        +get_neighbors(pos) list
-        +apply_jerry_move(new_pos) GameState
-        +is_win() bool
-        +is_lose() bool
-        +get_cost(pos) float
+    %% Entry Point
+    class main {
+        <<entry_point>>
+        +main()
     }
     
-    class GameEngine {
-        <<Core>>
+    %% Controller (Điều hướng chính)
+    class AppController {
+        -state: str
+        -selected_level: int
+        -engine: GameEngine
+        -renderer: Renderer
+        -menu_renderer: MenuRenderer
+        -sound_manager: SoundManager
+        +__init__()
         +run()
-    }
-
-    %% Agents Module
-    class BaseAgent {
-        <<abstract>>
-        +get_action(state: GameState) Action
-        +get_visited_log() list
-    }
-
-    class BFSAgent {
-        -_visited_log : list
-        +get_action(state: GameState) Action
-        +get_visited_log() list
-        -_bfs(state) list
-        -_pos_to_action(pos, next_pos) Action
-    }
-    
-    class DFSAgent {
-        +get_action(state: GameState) Action
-    }
-    
-    class GreedyAgent {
-        +get_action(state: GameState) Action
-    }
-    
-    class AStarAgent {
-        +get_action(state: GameState) Action
-    }
-    
-    class HumanAgent {
-        <<Agents>>
-    }
-
-    %% UI Module
-    class Renderer {
-        +int cell_size
-        +int grid_size
-        +Surface screen
-        +draw_state(state: GameState, flip: bool)
-        +draw_visited_cells(visited_cells: list, flip: bool)
-        +draw_path(path: list, flip: bool)
-        +handle_events() bool
-        +quit()
+        +start_game()
+        +run_manual_game_loop(clock)
+        +run_ai_visualization_loop(clock)
     }
 
     class Visualizer {
-        +Renderer renderer
-        +animate_search(state: GameState, visited_log: list, path: list, speed: float) bool
+        -renderer: Renderer
+        -sound_manager: SoundManager
+        +animate_search()
     }
 
-    %% Maps Module
-    class MapLoader {
-        <<Maps>>
-        +load_level(json_file) GameState
+    %% Models (Dữ liệu và Logic game)
+    class GameEngine {
+        -state: GameState
+        -door_pos: tuple
+        -map_path: str
+        +__init__(map_path)
+        +load_map()
+        +check_level_transition()
     }
 
-    %% Inheritance Relationships (Strategy Pattern)
+    class GameState {
+        -grid_size: int
+        -walls: set
+        -jerry_pos: tuple
+        -tom_pos: tuple
+        -cheese_pos: tuple
+        +apply_jerry_move(action)
+        +is_win()
+        +is_lose()
+    }
+
+    %% Views (Giao diện)
+    class MenuRenderer {
+        -screen: pygame.Surface
+        -assets_dir: str
+        +draw_main_menu()
+        +draw_map_select()
+        +draw_pixel_button()
+    }
+
+    class Renderer {
+        -screen: pygame.Surface
+        +draw_state(state)
+        +draw_visited_cells(cells)
+        +draw_path(path)
+    }
+
+    class SoundManager {
+        <<Singleton>>
+        -sounds: dict
+        +get_instance()$
+        +load_sfx()
+        +play_sfx()
+    }
+
+    %% AI / Algorithms (Strategy Pattern)
+    class AIEvaluator {
+        <<Utility>>
+        +evaluate(algos, state, engine)$
+    }
+
+    class BaseAgent {
+        <<Abstract>>
+        #_visited_log: list
+        +get_action(state)*
+        +get_visited_log()
+    }
+
+    %% Relationships
+    main --> AppController : Khởi tạo
+    AppController *-- GameEngine : Chứa Model
+    AppController *-- MenuRenderer : Chứa View (Menu)
+    AppController *-- Renderer : Chứa View (Game)
+    AppController *-- Visualizer : Giao việc diễn hoạt
+    AppController --> SoundManager : Gọi âm thanh
+    Visualizer --> Renderer : Dùng để vẽ đồ họa
+    Visualizer --> SoundManager : Phát âm thanh quét
+    GameEngine *-- GameState : Quản lý trạng thái
+    
+    AppController ..> AIEvaluator : Yêu cầu chấm điểm thuật toán
+    AIEvaluator ..> BaseAgent : Gọi thuật toán để duyệt
+    
     BaseAgent <|-- BFSAgent
     BaseAgent <|-- DFSAgent
-    BaseAgent <|-- GreedyAgent
-    BaseAgent <|-- AStarAgent
-    BaseAgent <|-- HumanAgent
-    
-    %% Dependency Relationships
-    BaseAgent ..> GameState : uses
-    BaseAgent ..> Action : returns
-    GameState ..> Action : mapped by
-    
-    %% Aggregation / Association Relationships
-    Visualizer o-- Renderer : contains
-    Visualizer ..> GameState : displays
-    Renderer ..> GameState : displays
-    
-    GameEngine o-- GameState : manages
-    GameEngine o-- BaseAgent : executes
+    BaseAgent <|-- UCSAgent
+    BaseAgent <|-- HillClimbingAgent
+    BaseAgent <|-- SimulatedAnnealingAgent
+    BaseAgent <|-- LocalBeamSearchAgent
