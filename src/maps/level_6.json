@@ -1,0 +1,66 @@
+{
+  "map_info": {
+    "id": "level_6",
+    "name": "Nhà Kho",
+    "width": 15,
+    "height": 15,
+    "ai_category": "adversarial",
+    "description": "Nhà Kho 15x15. Né tránh và dụ Boss máy hút bụi vào bẫy. Dùng Minimax, Expectimax."
+  },
+  "tilesets": {
+    "0": {"name": "sàn_bê_tông", "walkable": true, "cost": 1.0},
+    "1": {"name": "tường_gạch", "walkable": false, "cost": -1},
+    "2": {"name": "thùng_phuy", "walkable": false, "cost": -1},
+    "3": {"name": "thùng_gỗ", "walkable": false, "cost": -1},
+    "4": {"name": "dầu_nhớt", "walkable": true, "cost": 0.5},
+    "5": {"name": "hóa_chất", "walkable": true, "cost": 5.0}
+  },
+  "layers": [
+    {
+      "name": "terrain",
+      "type": "tilelayer",
+      "data": [
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+        [1, 0, 0, 3, 0, 0, 0, 0, 0, 0, 3, 3, 0, 0, 1],
+        [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        [1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 0, 0, 1],
+        [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 1],
+        [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        [1, 0, 0, 0, 0, 0, 0, 5, 5, 0, 0, 0, 3, 3, 1],
+        [1, 0, 0, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+        [1, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 1],
+        [1, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 5, 0, 1],
+        [1, 0, 0, 2, 2, 0, 0, 0, 0, 0, 2, 2, 5, 0, 1],
+        [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 1],
+        [1, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 1],
+        [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+      ]
+    }
+  ],
+  "entities": [
+    {
+      "id": "player_1",
+      "type": "jerry",
+      "position": {"x": 8, "y": 7}
+    },
+    {
+      "id": "cheese_1",
+      "type": "cheese",
+      "position": {"x": 1, "y": 1}
+    },
+    {
+      "id": "boss_1",
+      "type": "vacuum_boss",
+      "position": {"x": 5, "y": 5},
+      "properties": {
+        "hp": 10,
+        "attack_range": 2
+      }
+    }
+  ],
+  "zones": [],
+  "environment_params": {
+    "boss_ai": "adversarial"
+  }
+}
