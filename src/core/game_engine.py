@@ -29,14 +29,17 @@ class GameEngine:
         self.current_map_file = map_file
         self.game_map = GameMap(map_file)
         
+        is_lvl3 = "level_3" in map_file
+        offset_y = max(0, self.game_map.height - 15) if is_lvl3 else 0
+        
         jerry_entities = self.game_map.get_entity_by_type('jerry')
         cheese_entities = self.game_map.get_entity_by_type('cheese')
         door_entities = self.game_map.get_entity_by_type('door')
         
-        jerry_pos = (jerry_entities[0].y, jerry_entities[0].x) if jerry_entities else (0, 0)
-        cheese_pos = (cheese_entities[0].y, cheese_entities[0].x) if cheese_entities else (0, 0)
+        jerry_pos = (jerry_entities[0].y - offset_y, jerry_entities[0].x) if jerry_entities else (0, 0)
+        cheese_pos = (cheese_entities[0].y - offset_y, cheese_entities[0].x) if cheese_entities else (0, 0)
         
-        self.door_pos = (door_entities[0].y, door_entities[0].x) if door_entities else None
+        self.door_pos = (door_entities[0].y - offset_y, door_entities[0].x) if door_entities else None
         self.door_target = door_entities[0].properties.get("target_map") if door_entities else None
         
         # Parse Kẻ thù
@@ -44,7 +47,7 @@ class GameEngine:
         for e in self.game_map.entities:
             if e.type in ['tom', 'spike', 'vacuum_boss', 'enemy_adversarial']:
                 hp = e.properties.get('hp', 3) # Mặc định 3 máu
-                enemies_list.append((e.id, e.type, (e.y, e.x), hp))
+                enemies_list.append((e.id, e.type, (e.y - offset_y, e.x), hp))
         enemies_tuple = tuple(enemies_list)
 
         # Parse Spike patrol path from zones
@@ -62,14 +65,14 @@ class GameEngine:
             # Convert [x, y] to (y, x) row-col tuples
             self.spike_patrol_path = [(p[1], p[0]) for p in spike_patrol_path_raw]
 
-        
         walls = set()
         costs = {}
         for y, row in enumerate(self.game_map.grid):
+            actual_y = y - offset_y
             for x, tile in enumerate(row):
                 if not tile.walkable:
-                    walls.add((y, x))
-                costs[(y, x)] = tile.cost
+                    walls.add((actual_y, x))
+                costs[(actual_y, x)] = tile.cost
                 
         self.state = GameState(
             jerry_pos=jerry_pos,
@@ -79,7 +82,7 @@ class GameEngine:
             enemies=enemies_tuple,
             walls=frozenset(walls),
             cheese_pos=cheese_pos,
-            grid_size=max(self.game_map.width, self.game_map.height),
+            grid_size=15 if is_lvl3 else max(self.game_map.width, self.game_map.height),
             costs=costs
         )
         self.game_over = False
@@ -103,6 +106,8 @@ class GameEngine:
         # ================================
         # 1. JERRY'S TURN
         # ================================
+        from dataclasses import replace
+        
         jerry_pos = state.jerry_pos
         hp_change = 0
         stun_change = 0
@@ -113,19 +118,64 @@ class GameEngine:
             # Cơ chế hồi sinh: Nếu hết choáng và máu đang bằng 0 thì hồi 1 máu
             if state.jerry_stunned_turns == 1 and state.jerry_hp == 0:
                 hp_change = 1
+            eff_action = Action.STAY
+        else:
+            eff_action = action
+
+        is_level_4 = "level_4" in self.current_map_file
+        
+        if is_level_4:
+            jr, jc = jerry_pos
+            vy = getattr(state, 'jerry_velocity_y', 0)
+            
+            # 1. Bẻ cong Action Space
+            if eff_action in [Action.JUMP, Action.JUMP_LEFT, Action.JUMP_RIGHT]:
+                # Chỉ được nhảy nếu ngay dưới chân (jr+1, jc) là tường (đứng trên đất)
+                if (jr+1, jc) in state.walls:
+                    vy = -3  # Lực nảy lên 3 ô
+                    # Nếu nhảy chéo, chuyển action thành trái/phải để tiếp tục di chuyển ngang
+                    if eff_action == Action.JUMP_LEFT:
+                        eff_action = Action.LEFT
+                    elif eff_action == Action.JUMP_RIGHT:
+                        eff_action = Action.RIGHT
+                    else:
+                        eff_action = Action.STAY # Nhảy tại chỗ thì hủy di chuyển ngang
+            
+            # 2. Xử lý Trọng lực & Vận tốc
+            vy += 1 # Gia tốc trọng trường
+            
+            # 3. Tính toán vị trí mới theo vy
+            nr = jr
+            for _ in range(abs(vy)):
+                step = 1 if vy > 0 else -1
+                if (nr + step, jc) not in state.walls and 0 <= (nr + step) < state.grid_size:
+                    nr += step
+                else:
+                    vy = 0 # Đập đầu vào trần hoặc chạm đất -> Vận tốc về 0
+                    break
+                    
+            # Chồng tiếp di chuyển Trái/Phải của người chơi
+            if eff_action == Action.LEFT and jc-1 >= 0 and (nr, jc-1) not in state.walls:
+                jc -= 1
+            elif eff_action == Action.RIGHT and jc+1 < state.grid_size and (nr, jc+1) not in state.walls:
+                jc += 1
+                
+            jerry_pos = (nr, jc)
+            state = state.apply_jerry_state(jerry_pos, hp_change=hp_change, stun_change=stun_change)
+            state = replace(state, jerry_velocity_y=vy)
         else:
             dr, dc = 0, 0
-            if action == Action.UP: dr = -1
-            elif action == Action.DOWN: dr = 1
-            elif action == Action.LEFT: dc = -1
-            elif action == Action.RIGHT: dc = 1
+            if eff_action == Action.UP: dr = -1
+            elif eff_action == Action.DOWN: dr = 1
+            elif eff_action == Action.LEFT: dc = -1
+            elif eff_action == Action.RIGHT: dc = 1
             
             nr, nc = jerry_pos[0] + dr, jerry_pos[1] + dc
             if 0 <= nr < state.grid_size and 0 <= nc < state.grid_size and (nr, nc) not in state.walls:
                 jerry_pos = (nr, nc)
 
-        # Cập nhật tạm thời vị trí Jerry
-        state = state.apply_jerry_state(jerry_pos, hp_change=hp_change, stun_change=stun_change)
+            # Cập nhật tạm thời vị trí Jerry
+            state = state.apply_jerry_state(jerry_pos, hp_change=hp_change, stun_change=stun_change)
         
         # ================================
         # 1.5. XỬ LÝ VA CHẠM BẪY (TRAPS)
@@ -173,6 +223,37 @@ class GameEngine:
             new_enemies.append((eid, etype, next_epos, ehp))
             
         state = state.apply_enemies_state(tuple(new_enemies))
+        
+        # ================================
+        # 4. SCROLLING (LEVEL 3)
+        # ================================
+        is_level_3 = "level_3" in self.current_map_file
+        if is_level_3:
+            from dataclasses import replace
+            # 1. Dịch chuyển tường
+            new_walls = frozenset((r+1, c) for (r, c) in state.walls if r+1 < state.grid_size)
+            
+            # 2. Dịch chuyển Jerry
+            jr, jc = state.jerry_pos
+            new_jerry_pos = (jr+1, jc)
+            
+            # 3. Dịch chuyển Cheese
+            cr, cc = state.cheese_pos
+            new_cheese_pos = (cr+1, cc) if cr+1 < state.grid_size else (cr, cc)
+            
+            # 4. Dịch chuyển Costs (Bẫy)
+            new_costs = {}
+            if state.costs:
+                for (r, c), cost in state.costs.items():
+                    if r+1 < state.grid_size:
+                        new_costs[(r+1, c)] = cost
+            
+            # KHI JERRY BỊ CUỘN RƠI KHỎI MÀN HÌNH -> THUA TRỰC TIẾP (Game Over)
+            if new_jerry_pos[0] >= state.grid_size:
+                state = state.apply_jerry_state(new_jerry_pos, hp_change=-999) # Trừ sạch máu
+            else:
+                state = replace(state, walls=new_walls, jerry_pos=new_jerry_pos, cheese_pos=new_cheese_pos, costs=new_costs)
+
         state = state.advance_turn()
         self.state = state
 
