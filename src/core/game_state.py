@@ -1,47 +1,106 @@
-from dataclasses import dataclass, replace # Nhập thư viện để tạo class tự động và hàm tạo bản sao (replace)
-from typing import FrozenSet, Tuple # Nhập các kiểu dữ liệu (kiểu gợi ý) giúp code rõ ràng và an toàn hơn
+from dataclasses import dataclass, replace
+from typing import FrozenSet, Tuple, Optional
 
-@dataclass(frozen=True)   # Đánh dấu đây là Data Class bất biến (frozen=True = không thay đổi được biến sau khi tạo)
+@dataclass(frozen=True)
 class GameState:
-    tom_pos: Tuple[int, int]          # Vị trí mèo Tom, là một tuple chứa 2 số nguyên (hàng, cột)
-    jerry_pos: Tuple[int, int]        # Vị trí chuột Jerry, là một tuple chứa 2 số nguyên (hàng, cột)
-    walls: FrozenSet[Tuple[int, int]] # Tập hợp các tọa độ bức tường, dùng frozenset (tập hợp bất biến) để tránh vô tình chỉnh sửa
-    cheese_pos: Tuple[int, int]       # Vị trí pho mát, là một tuple chứa 2 số nguyên (hàng, cột)
-    grid_size: int                    # Kích thước ma trận bản đồ (ví dụ 10 nghĩa là bảng 10x10 ô)
-    turn: int = 0                     # Lượt hiện tại của trò chơi, giá trị mặc định lúc khởi tạo là 0
-    score: int = 0                    # Điểm số hiện tại của game, giá trị mặc định là 0
+    """
+    Lớp lưu trữ trạng thái bất biến (Immutable State) của trò chơi tại một thời điểm.
+    Được thiết kế dưới dạng Dataclass (frozen=True) để đảm bảo tính toàn vẹn dữ liệu
+    trong quá trình các thuật toán AI duyệt cây trạng thái (Search Tree).
     
-    # Từ điển lưu chi phí từng ô. Tọa độ (hàng, cột) -> cost. Dành cho các bản đồ phức tạp ở Chặng 2.
+    Thuộc tính:
+        jerry_pos (Tuple[int, int]): Tọa độ (hàng, cột) hiện tại của Jerry.
+        jerry_hp (int): Số lượng máu (HP) hiện tại của Jerry.
+        jerry_max_hp (int): Số lượng máu tối đa.
+        jerry_stunned_turns (int): Số lượt Jerry bị bất động (Stun) do nhận sát thương.
+        enemies (Tuple): Danh sách kẻ thù trên bản đồ. Mỗi phần tử là tuple: (id, loại, vị_trí, máu).
+        walls (FrozenSet[Tuple[int, int]]): Tập hợp tọa độ các bức tường không thể đi qua.
+        cheese_pos (Tuple[int, int]): Tọa độ (hàng, cột) của miếng phô mai (Mục tiêu).
+        grid_size (int): Kích thước của ma trận bản đồ (N x N).
+        turn (int): Lượt chơi hiện tại (Dùng để đếm số bước đã thực hiện).
+        score (int): Điểm số hiện tại của người chơi.
+        costs (dict): Từ điển lưu trữ chi phí (Cost) của từng ô, phục vụ cho thuật toán UCS/A*.
+    """
+    jerry_pos: Tuple[int, int]
+    jerry_hp: int
+    jerry_max_hp: int
+    jerry_stunned_turns: int
+    enemies: Tuple[Tuple[str, str, Tuple[int, int], int], ...]
+    walls: FrozenSet[Tuple[int, int]]
+    cheese_pos: Tuple[int, int]
+    grid_size: int
+    turn: int = 0
+    score: int = 0
     costs: dict = None
 
-    def get_neighbors(self, pos):
-        """Trả về danh sách các ô kề cạnh hợp lệ (không phải tường, không lọt khỏi bản đồ) từ vị trí 'pos'."""
-        r, c = pos # Giải nén tọa độ hàng (r) và cột (c) từ vị trí đầu vào
-        # Tạo danh sách các tọa độ 4 hướng (Lên, Xuống, Trái, Phải)
-        moves = [(r-1,c), (r+1,c), (r,c-1), (r,c+1)]
+    def get_neighbors(self, pos: Tuple[int, int]) -> list:
+        """
+        Tìm kiếm và trả về danh sách các ô kề cạnh có thể đi tới (Hợp lệ).
         
-        # Duyệt qua từng tọa độ mới, chỉ giữ lại tọa độ thỏa mãn điều kiện
+        Tham số:
+            pos (Tuple[int, int]): Tọa độ (hàng, cột) của ô cần tìm hàng xóm.
+            
+        Trả về:
+            list: Danh sách tọa độ (hàng, cột) các ô hợp lệ (không vượt rào, không là tường).
+        """
+        r, c = pos
+        moves = [(r-1,c), (r+1,c), (r,c-1), (r,c+1)]
         return [(nr,nc) for nr,nc in moves
-                if 0 <= nr < self.grid_size  # Tọa độ hàng (nr) không bị âm và không vượt quá lưới
-                and 0 <= nc < self.grid_size # Tọa độ cột (nc) không bị âm và không vượt quá lưới
-                and (nr,nc) not in self.walls] # Tọa độ không được trùng với bất kỳ ô tường nào
+                if 0 <= nr < self.grid_size
+                and 0 <= nc < self.grid_size
+                and (nr,nc) not in self.walls]
 
-    def apply_jerry_move(self, new_pos):
-        """Tạo ra một GameState hoàn toàn mới sau khi Jerry đi, State cũ giữ nguyên không bị thay đổi."""
-        # Dùng hàm replace() để sao chép object hiện tại, sau đó ghi đè giá trị jerry_pos mới và tăng turn lên 1
-        return replace(self, jerry_pos=new_pos, turn=self.turn+1)
+    def apply_jerry_state(self, new_pos: Tuple[int, int], hp_change: int = 0, stun_change: int = 0) -> 'GameState':
+        """
+        Tạo và trả về một bản sao mới của GameState với trạng thái được cập nhật của Jerry.
+        
+        Tham số:
+            new_pos (Tuple[int, int]): Tọa độ mới của Jerry.
+            hp_change (int): Lượng HP thay đổi (âm hoặc dương).
+            stun_change (int): Số lượt bị choáng tăng/giảm thêm.
+            
+        Trả về:
+            GameState: Trạng thái trò chơi mới hoàn toàn độc lập với trạng thái cũ.
+        """
+        new_hp = min(self.jerry_max_hp, max(0, self.jerry_hp + hp_change))
+        new_stun = max(0, self.jerry_stunned_turns + stun_change)
+        return replace(self, jerry_pos=new_pos, jerry_hp=new_hp, jerry_stunned_turns=new_stun)
 
-    def is_win(self):
-        """Hàm kiểm tra thắng lợi: Trả về True nếu vị trí Jerry trùng với pho mát."""
+    def apply_enemies_state(self, new_enemies: Tuple) -> 'GameState':
+        """
+        Tạo bản sao GameState mới với danh sách kẻ thù đã được cập nhật.
+        """
+        return replace(self, enemies=new_enemies)
+
+    def advance_turn(self) -> 'GameState':
+        """Chuyển sang lượt chơi tiếp theo."""
+        return replace(self, turn=self.turn + 1)
+
+    def is_win(self) -> bool:
+        """
+        Kiểm tra điều kiện thắng (Jerry đã nhặt được phô mai).
+        
+        Trả về:
+            bool: True nếu thắng, ngược lại False.
+        """
         return self.jerry_pos == self.cheese_pos
 
-    def is_lose(self):
-        """Hàm kiểm tra thất bại: Trả về True nếu vị trí Jerry trùng với Tom."""
-        return self.jerry_pos == self.tom_pos
+    def is_lose(self) -> bool:
+        """
+        Kiểm tra điều kiện thua game.
+        Hiện tại cơ chế là hết máu thì bị Stun và hồi phục (Endless Revival),
+        nên mặc định trả về False. Có thể thiết lập logic Game Over tại đây.
+        """
+        return False
+
+    def get_cost(self, pos: Tuple[int, int]) -> float:
+        """
+        Lấy chi phí di chuyển (Movement Cost) của một ô cụ thể trên bản đồ.
+        Dành cho các thuật toán Informed Search như Uniform Cost Search hoặc A*.
         
-    def get_cost(self, pos):
-        """Lấy chi phí khi bước vào ô 'pos'. Dùng cho UCS, A*, v.v."""
-        if self.costs is None: # Nếu bản đồ này không cấu hình mảng chi phí
-            return 1.0         # Mặc định đi vào mọi ô đều tốn 1 đơn vị chi phí
-        # Nếu có từ điển chi phí, lấy chi phí của ô đó ra. Nếu ô không có trong danh sách thì lấy 1.0.
+        Trả về:
+            float: Mức chi phí của ô. Trả về 1.0 nếu ô không có chi phí đặc biệt.
+        """
+        if self.costs is None:
+            return 1.0
         return self.costs.get(pos, 1.0)

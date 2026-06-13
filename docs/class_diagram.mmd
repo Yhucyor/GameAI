@@ -1,0 +1,106 @@
+classDiagram
+    %% Entry Point
+    class main {
+        <<entry_point>>
+        +main()
+    }
+    
+    %% Controller (Điều hướng chính)
+    class AppController {
+        -state: str
+        -selected_level: int
+        -engine: GameEngine
+        -renderer: Renderer
+        -menu_renderer: MenuRenderer
+        -sound_manager: SoundManager
+        +__init__()
+        +run()
+        +start_game()
+        +run_manual_game_loop(clock)
+        +run_ai_visualization_loop(clock)
+    }
+
+    class Visualizer {
+        -renderer: Renderer
+        -sound_manager: SoundManager
+        +animate_search()
+    }
+
+    %% Models (Dữ liệu và Logic game)
+    class GameEngine {
+        -state: GameState
+        -door_pos: tuple
+        -map_path: str
+        +__init__(map_path)
+        +load_map()
+        +check_level_transition()
+    }
+
+    class GameState {
+        -grid_size: int
+        -walls: set
+        -jerry_pos: tuple
+        -tom_pos: tuple
+        -cheese_pos: tuple
+        +apply_jerry_move(action)
+        +is_win()
+        +is_lose()
+    }
+
+    %% Views (Giao diện)
+    class MenuRenderer {
+        -screen: pygame.Surface
+        -assets_dir: str
+        +draw_main_menu()
+        +draw_map_select()
+        +draw_pixel_button()
+    }
+
+    class Renderer {
+        -screen: pygame.Surface
+        +draw_state(state)
+        +draw_visited_cells(cells)
+        +draw_path(path)
+    }
+
+    class SoundManager {
+        <<Singleton>>
+        -sounds: dict
+        +get_instance()$
+        +load_sfx()
+        +play_sfx()
+    }
+
+    %% AI / Algorithms (Strategy Pattern)
+    class AIEvaluator {
+        <<Utility>>
+        +evaluate(algos, state, engine)$
+    }
+
+    class BaseAgent {
+        <<Abstract>>
+        #_visited_log: list
+        +get_action(state)*
+        +get_visited_log()
+    }
+
+    %% Relationships
+    main --> AppController : Khởi tạo
+    AppController *-- GameEngine : Chứa Model
+    AppController *-- MenuRenderer : Chứa View (Menu)
+    AppController *-- Renderer : Chứa View (Game)
+    AppController *-- Visualizer : Giao việc diễn hoạt
+    AppController --> SoundManager : Gọi âm thanh
+    Visualizer --> Renderer : Dùng để vẽ đồ họa
+    Visualizer --> SoundManager : Phát âm thanh quét
+    GameEngine *-- GameState : Quản lý trạng thái
+    
+    AppController ..> AIEvaluator : Yêu cầu chấm điểm thuật toán
+    AIEvaluator ..> BaseAgent : Gọi thuật toán để duyệt
+    
+    BaseAgent <|-- BFSAgent
+    BaseAgent <|-- DFSAgent
+    BaseAgent <|-- UCSAgent
+    BaseAgent <|-- HillClimbingAgent
+    BaseAgent <|-- SimulatedAnnealingAgent
+    BaseAgent <|-- LocalBeamSearchAgent

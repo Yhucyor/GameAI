@@ -1,0 +1,199 @@
+{
+  "map_info": {
+    "id": "level_3",
+    "name": "Ống Khói",
+    "width": 10,
+    "height": 10,
+    "ai_category": "local_search",
+    "description": "Mái nhà và Ống Khói. Jerry chọn ô ẩn náu tối ưu trước khi Tom tìm ra (bài toán tối ưu hóa bằng Tìm kiếm cục bộ)."
+  },
+  "tilesets": {
+    "0": {
+      "name": "sàn_mái",
+      "walkable": true,
+      "cost": 1.0
+    },
+    "1": {
+      "name": "tường_gạch",
+      "walkable": false,
+      "cost": -1
+    },
+    "2": {
+      "name": "ống_khói",
+      "walkable": true,
+      "cost": 2.0
+    },
+    "3": {
+      "name": "lò_sưởi",
+      "walkable": false,
+      "cost": -1
+    }
+  },
+  "layers": [
+    {
+      "name": "terrain",
+      "type": "tilelayer",
+      "data": [
+        [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          1,
+          0,
+          1
+        ],
+        [
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1
+        ],
+        [
+          1,
+          0,
+          1,
+          1,
+          2,
+          2,
+          0,
+          1,
+          0,
+          1
+        ],
+        [
+          1,
+          0,
+          0,
+          0,
+          2,
+          2,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          1,
+          1,
+          1,
+          0,
+          1,
+          1,
+          1,
+          1,
+          0,
+          1
+        ],
+        [
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          1,
+          0,
+          1
+        ],
+        [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      ]
+    }
+  ],
+  "entities": [
+    {
+      "id": "player_1",
+      "type": "jerry",
+      "position": {
+        "x": 1,
+        "y": 1
+      }
+    },
+    {
+      "id": "tom_1",
+      "type": "tom",
+      "position": {
+        "x": 2,
+        "y": 8
+      }
+    },
+    {
+      "id": "cheese_1",
+      "type": "cheese",
+      "position": {
+        "x": 8,
+        "y": 8
+      }
+    },
+    {
+      "id": "door_next",
+      "type": "door",
+      "position": {
+        "x": 8,
+        "y": 8
+      },
+      "properties": {
+        "target_map": "level_4.json"
+      }
+    }
+  ],
+  "zones": [],
+  "environment_params": {}
+}

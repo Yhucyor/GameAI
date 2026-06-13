@@ -1,24 +1,26 @@
-import pygame # Thư viện đồ họa chuyên làm game 2D
+import pygame
+import os
+import glob
 from core.game_state import GameState
 
 # Định nghĩa các màu sắc cơ bản sử dụng bảng mã màu RGB (Red, Green, Blue)
 COLORS = {
-    'background': (30, 30, 30),      # Nền màu xám đen (Gần giống mã HEX #1E1E1E)
-    'grid': (70, 70, 70),            # Viền lưới màu xám nhạt hơn một chút
-    'wall': (120, 120, 120),         # Màu xám trung tính cho chướng ngại vật/tường
-    'jerry': (139, 69, 19),          # Màu nâu (SaddleBrown) tượng trưng cho Chuột
-    'cat': (100, 100, 255),          # Màu xanh dương đại diện cho Mèo
-    'cheese': (255, 215, 0),         # Màu vàng (Gold) cho Pho mát
-    'visited': (150, 150, 255)       # Màu xanh dương nhạt cho các ô mà thuật toán đã loang qua
+    'background': (30, 30, 30),      # Màu nền tối
+    'grid': (50, 50, 50),            # Đường kẻ ô màu tối
+    'wall': (60, 64, 67),            # Màu tường dự phòng
+    'jerry': (139, 69, 19),          # Màu nâu dự phòng
+    'cat': (100, 100, 255),          # Màu xanh dương dự phòng
+    'cheese': (255, 193, 7),         # Miếng Pho mát dự phòng
+    'visited': (178, 223, 219)       # Các ô thuật toán lướt qua
 }
 
 class Renderer:
-    """Lớp quản lý việc vẽ hình và xử lý cửa sổ Pygame, không được phép chứa logic AI (mô hình MVC/Strategy)."""
+    """Lớp quản lý việc vẽ hình và xử lý cửa sổ Pygame, sử dụng assets đồ họa và hiệu ứng cao cấp."""
     
     def __init__(self, cell_size=40, grid_size=15):
-        pygame.init() # Khởi động các module nội bộ của Pygame
-        self.cell_size = cell_size # Kích thước mỗi ô vuông (tính bằng pixel)
-        self.grid_size = grid_size # Tổng số ô vuông trên mỗi cạnh (ví dụ 15 ô)
+        pygame.init()
+        self.cell_size = cell_size
+        self.grid_size = grid_size
         
         # Tính toán kích thước cửa sổ game tổng thể
         window_width = self.grid_size * self.cell_size
@@ -26,109 +28,240 @@ class Renderer:
         
         # Mở cửa sổ hiển thị với kích thước tương ứng
         self.screen = pygame.display.set_mode((window_width, window_height))
-        # Cài đặt tiêu đề cửa sổ
-        pygame.display.set_caption("Tom & Jerry: AI Escape - Visualizer")
+        pygame.display.set_caption("Tom & Jerry: AI Escape")
+
+        # Xác định đường dẫn Assets
+        self.project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        self.assets_dir = os.path.join(self.project_root, "Assets")
+
+        # Tải background
+        self.grass_img = None
+        grass_path = os.path.join(self.assets_dir, "GrassField.png")
+        if os.path.exists(grass_path):
+            try:
+                self.grass_img = pygame.image.load(grass_path).convert()
+                self.grass_img = pygame.transform.scale(self.grass_img, (self.cell_size, self.cell_size))
+            except Exception as e:
+                print(f"[Renderer Warning] Khong the tai GrassField: {e}")
+
+        # Tải sprites Jerry
+        self.jerry_sprites = []
+        jerry_standing_dir = os.path.join(self.assets_dir, "Jerry", "Standing")
+        if os.path.exists(jerry_standing_dir):
+            jerry_files = sorted(glob.glob(os.path.join(jerry_standing_dir, "*.png")))
+            for f in jerry_files:
+                try:
+                    img = pygame.image.load(f).convert_alpha()
+                    img = pygame.transform.scale(img, (self.cell_size - 4, self.cell_size - 4))
+                    self.jerry_sprites.append(img)
+                except Exception as e:
+                    print(f"[Renderer Warning] Loi tai sprite Jerry {f}: {e}")
+
+        # Tải sprites Tom
+        self.tom_sprites = []
+        tom_standing_dir = os.path.join(self.assets_dir, "Tom", "Standing")
+        if os.path.exists(tom_standing_dir):
+            tom_files = sorted(glob.glob(os.path.join(tom_standing_dir, "*.png")))
+            for f in tom_files:
+                try:
+                    img = pygame.image.load(f).convert_alpha()
+                    img = pygame.transform.scale(img, (self.cell_size - 4, self.cell_size - 4))
+                    self.tom_sprites.append(img)
+                except Exception as e:
+                    print(f"[Renderer Warning] Loi tai sprite Tom {f}: {e}")
+
+    def draw_brick_wall(self, rect, is_level_3=False):
+        """Vẽ bức tường gạch phong cách retro."""
+        base_color = (120, 60, 50) if is_level_3 else (80, 85, 90)
+        line_color = (60, 30, 25) if is_level_3 else (40, 45, 50)
+        highlight_color = (160, 90, 80) if is_level_3 else (110, 115, 120)
+        
+        pygame.draw.rect(self.screen, base_color, rect)
+        
+        h = rect.height
+        w = rect.width
+        # Các đường ngang
+        pygame.draw.line(self.screen, line_color, (rect.left, rect.top), (rect.right, rect.top), 1)
+        pygame.draw.line(self.screen, line_color, (rect.left, rect.top + h//2), (rect.right, rect.top + h//2), 1)
+        pygame.draw.line(self.screen, line_color, (rect.left, rect.bottom - 1), (rect.right, rect.bottom - 1), 1)
+        
+        # Các đường dọc xen kẽ
+        pygame.draw.line(self.screen, line_color, (rect.left + w//2, rect.top), (rect.left + w//2, rect.top + h//2), 1)
+        pygame.draw.line(self.screen, line_color, (rect.left, rect.top + h//2), (rect.left, rect.bottom), 1)
+        pygame.draw.line(self.screen, line_color, (rect.right - 1, rect.top + h//2), (rect.right - 1, rect.bottom), 1)
+        
+        # Highlight viền sáng phía trên
+        pygame.draw.line(self.screen, highlight_color, (rect.left + 1, rect.top + 1), (rect.right - 2, rect.top + 1), 1)
+
+    def draw_roof_tile(self, rect):
+        """Vẽ ngói lợp mái nhà cho Level 3."""
+        pygame.draw.rect(self.screen, (180, 80, 50), rect)
+        # Vẽ các nếp gấp ngói xếp lớp
+        pygame.draw.line(self.screen, (130, 50, 30), (rect.left, rect.bottom - 1), (rect.right, rect.bottom - 1), 1)
+        pygame.draw.line(self.screen, (210, 110, 80), (rect.left, rect.top + 1), (rect.right, rect.top + 1), 1)
+        w = rect.width
+        pygame.draw.line(self.screen, (130, 50, 30), (rect.left + w//3, rect.top), (rect.left + w//3, rect.bottom), 1)
+        pygame.draw.line(self.screen, (130, 50, 30), (rect.left + 2*w//3, rect.top), (rect.left + 2*w//3, rect.bottom), 1)
+
+    def draw_walkable_tile(self, rect, cost, is_level_3):
+        """Vẽ ô đường đi dựa trên loại màn chơi."""
+        if is_level_3:
+            if cost == 2.0:
+                # Ô Ống khói (cost = 2)
+                self.draw_roof_tile(rect)
+                # Vẽ ống khói ở giữa ô
+                chimney_rect = pygame.Rect(rect.left + 8, rect.top + 4, rect.width - 16, rect.height - 8)
+                pygame.draw.rect(self.screen, (150, 75, 0), chimney_rect)
+                pygame.draw.rect(self.screen, (100, 50, 0), chimney_rect, 2)
+                # Miệng ống khói
+                pygame.draw.rect(self.screen, (120, 60, 0), (rect.left + 6, rect.top + 2, rect.width - 12, 4))
+                # Lỗ đen
+                pygame.draw.rect(self.screen, (20, 20, 20), (rect.left + 10, rect.top + 4, rect.width - 20, 3))
+            else:
+                self.draw_roof_tile(rect)
+        else:
+            # Level 1: Dùng Grass hoặc nền caro nhà bếp
+            if self.grass_img:
+                self.screen.blit(self.grass_img, rect.topleft)
+            else:
+                col = rect.left // rect.width
+                row = rect.top // rect.height
+                color = (235, 235, 240) if (col + row) % 2 == 0 else (210, 210, 215)
+                pygame.draw.rect(self.screen, color, rect)
+                pygame.draw.rect(self.screen, (195, 195, 200), rect, 1)
+
+    def draw_cheese(self, rect):
+        """Vẽ miếng pho mát hình tam giác."""
+        cx = rect.centerx
+        cy = rect.centery
+        r = self.cell_size // 3
+        points = [
+            (cx - r, cy + r),
+            (cx + r, cy + r),
+            (cx + r, cy - r),
+        ]
+        pygame.draw.polygon(self.screen, (255, 193, 7), points)
+        pygame.draw.circle(self.screen, (230, 160, 5), (cx + r//3, cy + r//3), 2)
+        pygame.draw.circle(self.screen, (230, 160, 5), (cx + 2*r//3, cy), 3)
+        pygame.draw.polygon(self.screen, (180, 120, 0), points, 2)
+
+    def draw_door(self, rect):
+        """Vẽ cánh cổng/cánh cửa dịch chuyển phát sáng màu tím."""
+        cx = rect.centerx
+        cy = rect.centery
+        r = self.cell_size // 2 - 4
+        pygame.draw.circle(self.screen, (138, 43, 226), (cx, cy), r, 3)
+        pygame.draw.circle(self.screen, (186, 85, 211), (cx, cy), r - 4, 2)
+        pygame.draw.circle(self.screen, (221, 160, 221), (cx, cy), r - 8, 2)
+        pygame.draw.circle(self.screen, (255, 255, 255), (cx, cy), 3)
 
     def draw_state(self, state: GameState, flip=True):
         """Vẽ trạng thái tĩnh hiện tại của lưới lên màn hình (Tường, Jerry, Tom, Pho mát)."""
-        # Bước 1: Xóa sạch khung hình cũ bằng cách đổ màu nền đen/xám
+        is_level_3 = False
+        if state.costs:
+            is_level_3 = any(c == 2.0 for c in state.costs.values())
+
+        # Reset screen
         self.screen.fill(COLORS['background'])
         
-        # Bước 2: Dùng 2 vòng lặp (hàng r, cột c) duyệt qua toàn bộ lưới để vẽ ô vuông và tường
+        # Vẽ lưới gạch/nền
         for r in range(state.grid_size):
             for c in range(state.grid_size):
-                # Tạo một đối tượng hình chữ nhật đại diện cho tọa độ hiển thị của ô này
                 rect = pygame.Rect(c * self.cell_size, r * self.cell_size, self.cell_size, self.cell_size)
-                
-                # Nếu tọa độ này nằm trong danh sách tường
                 if (r, c) in state.walls:
-                    pygame.draw.rect(self.screen, COLORS['wall'], rect) # Vẽ một khối đặc
+                    self.draw_brick_wall(rect, is_level_3=is_level_3)
                 else:
-                    # Nếu là ô trống, vẽ viền lưới. Số '1' ở cuối chỉ độ dày viền.
-                    pygame.draw.rect(self.screen, COLORS['grid'], rect, 1)
+                    cost = state.get_cost((r, c))
+                    self.draw_walkable_tile(rect, cost, is_level_3=is_level_3)
 
-        # Bước 3: Vẽ Pho mát (Hình tròn màu vàng)
-        # Tính toán tọa độ trung tâm của hình tròn để căn giữa ô
-        cheese_center = (
-            state.cheese_pos[1] * self.cell_size + self.cell_size // 2,
-            state.cheese_pos[0] * self.cell_size + self.cell_size // 2
-        )
-        # Lệnh vẽ hình tròn, bán kính bằng 1/3 kích thước ô
-        pygame.draw.circle(self.screen, COLORS['cheese'], cheese_center, self.cell_size // 3)
+        # Vẽ pho mát
+        if state.cheese_pos:
+            cheese_rect = pygame.Rect(state.cheese_pos[1] * self.cell_size, 
+                                      state.cheese_pos[0] * self.cell_size, 
+                                      self.cell_size, self.cell_size)
+            self.draw_cheese(cheese_rect)
 
-        # Bước 4: Vẽ Chuột Jerry (Hình tròn màu nâu)
+        # Vẽ Jerry (Chuột)
         jerry_center = (
             state.jerry_pos[1] * self.cell_size + self.cell_size // 2,
             state.jerry_pos[0] * self.cell_size + self.cell_size // 2
         )
-        # Bán kính bằng nửa ô, thu nhỏ lại 4 pixel cho gọn
-        pygame.draw.circle(self.screen, COLORS['jerry'], jerry_center, self.cell_size // 2 - 4)
+        
+        # Hiệu ứng bị choáng (Stun)
+        if hasattr(state, 'jerry_stunned_turns') and state.jerry_stunned_turns > 0:
+            pygame.draw.circle(self.screen, (255, 255, 0), jerry_center, self.cell_size // 2 + 2, 2)
+            
+        if self.jerry_sprites:
+            frame_idx = (pygame.time.get_ticks() // 200) % len(self.jerry_sprites)
+            sprite = self.jerry_sprites[frame_idx]
+            sprite_rect = sprite.get_rect(center=jerry_center)
+            self.screen.blit(sprite, sprite_rect)
+        else:
+            pygame.draw.circle(self.screen, COLORS['jerry'], jerry_center, self.cell_size // 2 - 4)
 
-        # Bước 5: Vẽ Mèo Tom (Hình tròn màu xanh) - Chỉ vẽ nếu state khai báo vị trí của Mèo
-        if hasattr(state, 'tom_pos') and state.tom_pos is not None:
-            tom_center = (
-                state.tom_pos[1] * self.cell_size + self.cell_size // 2,
-                state.tom_pos[0] * self.cell_size + self.cell_size // 2
-            )
-            pygame.draw.circle(self.screen, COLORS['cat'], tom_center, self.cell_size // 2 - 4)
+        # Vẽ Kẻ thù (Enemies)
+        if hasattr(state, 'enemies') and state.enemies:
+            for (eid, etype, epos, ehp) in state.enemies:
+                if ehp <= 0: continue # Đang hồi sinh
+                
+                enemy_center = (
+                    epos[1] * self.cell_size + self.cell_size // 2,
+                    epos[0] * self.cell_size + self.cell_size // 2
+                )
+                if etype == 'tom' and self.tom_sprites:
+                    frame_idx = (pygame.time.get_ticks() // 150) % len(self.tom_sprites)
+                    sprite = self.tom_sprites[frame_idx]
+                    sprite_rect = sprite.get_rect(center=enemy_center)
+                    self.screen.blit(sprite, sprite_rect)
+                else:
+                    color = (200, 50, 50) if etype == 'spike' else COLORS['cat']
+                    pygame.draw.circle(self.screen, color, enemy_center, self.cell_size // 2 - 4)
 
-        # Bước 6: Cập nhật bộ đệm hình ảnh ra mắt người dùng.
-        # Tham số flip=False dùng khi Visualizer muốn vẽ thêm màu loang trước khi thực sự lật hình ra.
         if flip:
             pygame.display.flip()
             
     def draw_visited_cells(self, visited_cells: list, flip=True):
-        """Chức năng vẽ đè các màu sắc nhạt dần lên các ô đã duyệt qua (hiệu ứng vết dầu loang)."""
+        """Chức năng vẽ đè các màu sắc loang mờ nhạt dần lên các ô đã duyệt qua."""
         total = len(visited_cells)
-        # enumerate giúp lấy cả số thứ tự i và tọa độ (r, c)
         for i, (r, c) in enumerate(visited_cells):
             if (r, c) == visited_cells[-1]: 
-                # Riêng ô mới được duyệt nhất (đang quét) thì bôi màu thật nổi
-                color = (200, 200, 255)
+                color = (255, 235, 59, 180)  # Màu vàng sáng cho điểm quét hiện tại
             else:
-                # Tính toán công thức mờ dần (fade): 
-                # Ô quét sớm nhất (i=0) -> intensity nhỏ -> màu tối lại hòa vào nền
-                # Ô quét gần đây -> intensity cao -> màu sáng hơn
                 intensity = 0.3 + 0.7 * (i / max(1, total - 1))
-                base_color = COLORS['visited']
-                
-                # Tính giá trị RGB mới sau khi áp dụng cường độ
-                color = (int(base_color[0] * intensity), 
-                         int(base_color[1] * intensity), 
-                         int(base_color[2] * intensity))
+                color = (0, 150, 136, int(120 * intensity))  # Lớp phủ Teal bán trong suốt
                          
-            rect = pygame.Rect(c * self.cell_size, r * self.cell_size, self.cell_size, self.cell_size)
-            pygame.draw.rect(self.screen, color, rect)
+            surf = pygame.Surface((self.cell_size, self.cell_size), pygame.SRCALPHA)
+            surf.fill(color)
+            self.screen.blit(surf, (c * self.cell_size, r * self.cell_size))
             
         if flip:
             pygame.display.flip()
 
     def draw_path(self, path: list, flip=True):
-        """Vẽ một đường kẻ màu đỏ minh họa con đường di chuyển liên tục từ đầu đến cuối."""
+        """Vẽ một đường dẫn màu xanh lá cây với các nút nhấn tròn."""
         if not path or len(path) < 2:
             return
             
-        points = [] # Danh sách lưu các điểm mốc cần vẽ
-        # Chuyển đổi tọa độ mảng (r, c) thành pixel (x, y) trung tâm
+        points = []
         for r, c in path:
             center_x = c * self.cell_size + self.cell_size // 2
             center_y = r * self.cell_size + self.cell_size // 2
             points.append((center_x, center_y))
             
-        # Vẽ một đường đa giác (lines) đi qua danh sách điểm (points), màu đỏ, độ dày 4
-        pygame.draw.lines(self.screen, (255, 100, 100), False, points, 4)
+        pygame.draw.lines(self.screen, (76, 175, 80), False, points, 5)
+        for pt in points:
+            pygame.draw.circle(self.screen, (139, 195, 74), pt, 4)
         
         if flip:
             pygame.display.flip()
         
     def handle_events(self):
-        """Lắng nghe tương tác của người dùng. Trả về False nếu họ bấm nút X tắt cửa sổ."""
+        """Lắng nghe tương tác của người dùng. Trả về False nếu họ tắt cửa sổ."""
         for event in pygame.event.get():
-            # event.type == pygame.QUIT được kích hoạt khi click dấu X đỏ
             if event.type == pygame.QUIT:
                 return False
         return True
 
     def quit(self):
-        """Tắt thư viện đồ họa an toàn và giải phóng RAM"""
+        """Giải phóng tài nguyên."""
         pygame.quit()
