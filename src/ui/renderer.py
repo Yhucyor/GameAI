@@ -70,6 +70,20 @@ class Renderer:
                 except Exception as e:
                     print(f"[Renderer Warning] Loi tai sprite Tom {f}: {e}")
 
+        # Tải sprites Spike
+        self.spike_sprites = []
+        spike_standing_dir = os.path.join(self.assets_dir, "Spike", "Standing")
+        if os.path.exists(spike_standing_dir):
+            spike_files = sorted(glob.glob(os.path.join(spike_standing_dir, "*.png")))
+            for f in spike_files:
+                try:
+                    img = pygame.image.load(f).convert_alpha()
+                    img = pygame.transform.scale(img, (self.cell_size - 4, self.cell_size - 4))
+                    self.spike_sprites.append(img)
+                except Exception as e:
+                    print(f"[Renderer Warning] Loi tai sprite Spike {f}: {e}")
+
+
     def draw_brick_wall(self, rect, is_level_3=False):
         """Vẽ bức tường gạch phong cách retro."""
         base_color = (120, 60, 50) if is_level_3 else (80, 85, 90)
@@ -211,6 +225,11 @@ class Renderer:
                 if etype == 'tom' and self.tom_sprites:
                     frame_idx = (pygame.time.get_ticks() // 150) % len(self.tom_sprites)
                     sprite = self.tom_sprites[frame_idx]
+                    sprite_rect = sprite.get_rect(center=enemy_center)
+                    self.screen.blit(sprite, sprite_rect)
+                elif etype == 'spike' and self.spike_sprites:
+                    frame_idx = (pygame.time.get_ticks() // 150) % len(self.spike_sprites)
+                    sprite = self.spike_sprites[frame_idx]
                     sprite_rect = sprite.get_rect(center=enemy_center)
                     self.screen.blit(sprite, sprite_rect)
                 else:
