@@ -186,6 +186,11 @@ class Renderer:
             state.jerry_pos[1] * self.cell_size + self.cell_size // 2,
             state.jerry_pos[0] * self.cell_size + self.cell_size // 2
         )
+        
+        # Hiệu ứng bị choáng (Stun)
+        if hasattr(state, 'jerry_stunned_turns') and state.jerry_stunned_turns > 0:
+            pygame.draw.circle(self.screen, (255, 255, 0), jerry_center, self.cell_size // 2 + 2, 2)
+            
         if self.jerry_sprites:
             frame_idx = (pygame.time.get_ticks() // 200) % len(self.jerry_sprites)
             sprite = self.jerry_sprites[frame_idx]
@@ -194,19 +199,23 @@ class Renderer:
         else:
             pygame.draw.circle(self.screen, COLORS['jerry'], jerry_center, self.cell_size // 2 - 4)
 
-        # Vẽ Tom (Mèo)
-        if hasattr(state, 'tom_pos') and state.tom_pos is not None:
-            tom_center = (
-                state.tom_pos[1] * self.cell_size + self.cell_size // 2,
-                state.tom_pos[0] * self.cell_size + self.cell_size // 2
-            )
-            if self.tom_sprites:
-                frame_idx = (pygame.time.get_ticks() // 150) % len(self.tom_sprites)
-                sprite = self.tom_sprites[frame_idx]
-                sprite_rect = sprite.get_rect(center=tom_center)
-                self.screen.blit(sprite, sprite_rect)
-            else:
-                pygame.draw.circle(self.screen, COLORS['cat'], tom_center, self.cell_size // 2 - 4)
+        # Vẽ Kẻ thù (Enemies)
+        if hasattr(state, 'enemies') and state.enemies:
+            for (eid, etype, epos, ehp) in state.enemies:
+                if ehp <= 0: continue # Đang hồi sinh
+                
+                enemy_center = (
+                    epos[1] * self.cell_size + self.cell_size // 2,
+                    epos[0] * self.cell_size + self.cell_size // 2
+                )
+                if etype == 'tom' and self.tom_sprites:
+                    frame_idx = (pygame.time.get_ticks() // 150) % len(self.tom_sprites)
+                    sprite = self.tom_sprites[frame_idx]
+                    sprite_rect = sprite.get_rect(center=enemy_center)
+                    self.screen.blit(sprite, sprite_rect)
+                else:
+                    color = (200, 50, 50) if etype == 'spike' else COLORS['cat']
+                    pygame.draw.circle(self.screen, color, enemy_center, self.cell_size // 2 - 4)
 
         if flip:
             pygame.display.flip()

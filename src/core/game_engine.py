@@ -1,34 +1,39 @@
 import os
 from maps.map_loader import GameMap
 from core.game_state import GameState
+from core.action import Action
 
 class GameEngine:
     """
-    Game Engine manages the state of the game, including level loading, 
-    tracking the GameState, and handling level transitions when Jerry reaches the door.
+    Game Engine quản lý trạng thái, nạp map, và xử lý luồng chiến đấu theo lượt (Turn-based Combat).
     """
     def __init__(self, map_file: str):
         self.map_dir = os.path.dirname(os.path.abspath(map_file))
+        self.door_pos = None
+        self.door_target = None
         self.load_level(map_file)
 
     def load_level(self, map_file: str):
-        """Loads a level from a JSON map file and initializes the GameState."""
         self.current_map_file = map_file
         self.game_map = GameMap(map_file)
         
-        # Trích xuất các thực thể từ map
         jerry_entities = self.game_map.get_entity_by_type('jerry')
-        tom_entities = self.game_map.get_entity_by_type('tom')
         cheese_entities = self.game_map.get_entity_by_type('cheese')
         door_entities = self.game_map.get_entity_by_type('door')
         
-        # Tọa độ trong GameState dùng (row, col) tức là (y, x)
         jerry_pos = (jerry_entities[0].y, jerry_entities[0].x) if jerry_entities else (0, 0)
-        tom_pos = (tom_entities[0].y, tom_entities[0].x) if tom_entities else None
         cheese_pos = (cheese_entities[0].y, cheese_entities[0].x) if cheese_entities else (0, 0)
         
         self.door_pos = (door_entities[0].y, door_entities[0].x) if door_entities else None
         self.door_target = door_entities[0].properties.get("target_map") if door_entities else None
+        
+        # Parse Kẻ thù
+        enemies_list = []
+        for e in self.game_map.entities:
+            if e.type in ['tom', 'spike', 'vacuum_boss', 'enemy_adversarial']:
+                hp = e.properties.get('hp', 3) # Mặc định 3 máu
+                enemies_list.append((e.id, e.type, (e.y, e.x), hp))
+        enemies_tuple = tuple(enemies_list)
         
         walls = set()
         costs = {}
@@ -38,10 +43,12 @@ class GameEngine:
                     walls.add((y, x))
                 costs[(y, x)] = tile.cost
                 
-        # Khởi tạo GameState
         self.state = GameState(
-            tom_pos=tom_pos,
             jerry_pos=jerry_pos,
+            jerry_hp=3,           # Khởi tạo 3 máu
+            jerry_max_hp=3,
+            jerry_stunned_turns=0,
+            enemies=enemies_tuple,
             walls=frozenset(walls),
             cheese_pos=cheese_pos,
             grid_size=max(self.game_map.width, self.game_map.height),
@@ -49,19 +56,78 @@ class GameEngine:
         )
         self.game_over = False
 
+    def step(self, action: Action):
+        """Xử lý Turn-based logic: Jerry đi -> Kẻ thù đi -> Va chạm."""
+        state = self.state
+        if state.is_win() or state.is_lose():
+            return
+
+        # ================================
+        # 1. JERRY'S TURN
+        # ================================
+        jerry_pos = state.jerry_pos
+        hp_change = 0
+        stun_change = 0
+        
+        if state.jerry_stunned_turns > 0:
+            # Jerry đang bị choáng (bất động), lướt qua turn
+            stun_change = -1
+            # Cơ chế hồi sinh: Nếu hết choáng và máu đang bằng 0 thì hồi 1 máu
+            if state.jerry_stunned_turns == 1 and state.jerry_hp == 0:
+                hp_change = 1
+        else:
+            dr, dc = 0, 0
+            if action == Action.UP: dr = -1
+            elif action == Action.DOWN: dr = 1
+            elif action == Action.LEFT: dc = -1
+            elif action == Action.RIGHT: dc = 1
+            
+            nr, nc = jerry_pos[0] + dr, jerry_pos[1] + dc
+            if 0 <= nr < state.grid_size and 0 <= nc < state.grid_size and (nr, nc) not in state.walls:
+                jerry_pos = (nr, nc)
+
+        # Cập nhật tạm thời vị trí Jerry
+        state = state.apply_jerry_state(jerry_pos, hp_change=hp_change, stun_change=stun_change)
+        
+        # ================================
+        # 2. XỬ LÝ VA CHẠM (JERRY TÔNG KẺ THÙ)
+        # ================================
+        enemy_positions = {e[2]: e for e in state.enemies}
+        if state.jerry_pos in enemy_positions:
+            # Va chạm: Bật ngược lại chỗ cũ, mất 1 máu, choáng 2 turn
+            state = state.apply_jerry_state(self.state.jerry_pos, hp_change=-1, stun_change=2)
+            
+            # Nếu HP tụt xuống 0, bắt buộc thêm turn choáng chờ hồi sinh
+            if state.jerry_hp == 0:
+                state = state.apply_jerry_state(state.jerry_pos, hp_change=0, stun_change=3)
+
+        # ================================
+        # 3. KẺ THÙ'S TURN (Di chuyển)
+        # ================================
+        new_enemies = []
+        for (eid, etype, epos, ehp) in state.enemies:
+            if ehp <= 0:
+                # Kẻ thù tự động hồi sinh máu sau vài turn (cơ chế cơ bản)
+                new_enemies.append((eid, etype, epos, 1))
+                continue
+                
+            next_epos = epos # Mặc định đứng im. Logic truy đuổi sẽ tích hợp sau cho AI Agent
+            
+            # Kiểm tra va chạm (Kẻ thù tông Jerry khi di chuyển)
+            if next_epos == state.jerry_pos:
+                state = state.apply_jerry_state(state.jerry_pos, hp_change=-1, stun_change=2)
+            
+            new_enemies.append((eid, etype, next_epos, ehp))
+            
+        state = state.apply_enemies_state(tuple(new_enemies))
+        state = state.advance_turn()
+        self.state = state
+
     def check_level_transition(self) -> bool:
-        """
-        Kiểm tra xem Jerry có bước vào cửa (Gate) chưa.
-        Nếu có và cửa có map tiếp theo, engine sẽ load map đó.
-        Trả về True nếu có chuyển màn chơi.
-        """
         if self.door_pos and self.state.jerry_pos == self.door_pos:
             if self.door_target:
                 next_map_path = os.path.join(self.map_dir, self.door_target)
                 if os.path.exists(next_map_path):
-                    print(f"Chuyển sang màn chơi: {self.door_target}")
                     self.load_level(next_map_path)
                     return True
-                else:
-                    print(f"Không tìm thấy file màn chơi tiếp theo: {next_map_path}")
         return False
