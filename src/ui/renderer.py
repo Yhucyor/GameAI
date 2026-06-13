@@ -499,7 +499,7 @@ class Renderer:
         """Trả về tên tile dựa trên cost để chọn sprite phù hợp."""
         if cost == 2.0: return 'cost_2'
         if cost == 0.5: return 'cost_half'
-        if cost == 3.0: return 'trap'
+        if cost >= 3.0: return 'trap'
         if cost == 1.5: return 'roof'
         return None
 
