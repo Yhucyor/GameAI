@@ -1,29 +1,42 @@
 import json
 
 class Tile:
-    def __init__(self, x, y, name, walkable, cost):
+    """
+    Đại diện cho một ô đơn lẻ (Tile/Cell) trên bản đồ lưới (Grid).
+    """
+    def __init__(self, x: int, y: int, name: str, walkable: bool, cost: float):
         self.x = x
         self.y = y
         self.name = name
-        self.walkable = walkable
-        self.cost = cost
+        self.walkable = walkable # Cho phép nhân vật đi qua hay không
+        self.cost = cost         # Chi phí khi đi vào ô này (dành cho thuật toán có trọng số)
 
     def __repr__(self):
         return f"Tile({self.x}, {self.y}, {self.name})"
 
 class Entity:
-    def __init__(self, data):
+    """
+    Đại diện cho một thực thể (Nhân vật, Đồ vật) xuất hiện trên bản đồ.
+    Ví dụ: Chuột Jerry, Mèo Tom, Miếng Phô Mai, Cánh Cửa.
+    """
+    def __init__(self, data: dict):
         self.id = data.get('id', '')
-        self.type = data['type']
+        self.type = data['type'] # Loại thực thể (jerry, tom, cheese)
         self.x = data['position']['x']
         self.y = data['position']['y']
-        self.properties = data.get('properties', {})
+        self.properties = data.get('properties', {}) # Các thuộc tính bổ sung (vd: hp, target_map)
 
     def __repr__(self):
         return f"Entity({self.type} at {self.x}, {self.y})"
 
 class GameMap:
-    def __init__(self, filepath):
+    """
+    GameMap - Hệ thống nạp (Load) bản đồ từ tệp tin JSON cấu trúc sẵn.
+    
+    Chịu trách nhiệm phân tích (Parse) dữ liệu thô thành các mảng ma trận Tile 
+    và danh sách các Entity để GameEngine có thể khởi tạo GameState.
+    """
+    def __init__(self, filepath: str):
         self.grid = []
         self.entities = []
         self.zones = []

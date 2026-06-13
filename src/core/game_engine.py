@@ -5,9 +5,21 @@ from core.action import Action
 
 class GameEngine:
     """
-    Game Engine quản lý trạng thái, nạp map, và xử lý luồng chiến đấu theo lượt (Turn-based Combat).
+    Game Engine - Trái tim xử lý luồng (Core Loop) của toàn bộ trò chơi.
+    
+    Lớp này chịu trách nhiệm:
+    - Nạp dữ liệu màn chơi (Parse map JSON).
+    - Tạo và quản lý đối tượng `GameState` khởi tạo ban đầu.
+    - Xử lý hệ thống chiến đấu theo lượt (Turn-based Combat) bao gồm: Di chuyển, va chạm, tính máu (HP).
+    - Điều hướng chuyển cảnh khi đi qua cửa (Door/Gate).
     """
     def __init__(self, map_file: str):
+        """
+        Khởi tạo Engine với đường dẫn map đầu tiên.
+        
+        Tham số:
+            map_file (str): Đường dẫn tuyệt đối hoặc tương đối tới file JSON của map.
+        """
         self.map_dir = os.path.dirname(os.path.abspath(map_file))
         self.door_pos = None
         self.door_target = None
@@ -56,8 +68,18 @@ class GameEngine:
         )
         self.game_over = False
 
-    def step(self, action: Action):
-        """Xử lý Turn-based logic: Jerry đi -> Kẻ thù đi -> Va chạm."""
+    def step(self, action: Action) -> None:
+        """
+        Thực thi một Lượt chơi (Turn) dựa trên hành động do Người chơi / AI truyền vào.
+        
+        Đây là luồng xử lý chính bao gồm 3 Giai đoạn:
+        1. Giai đoạn của Jerry: Tính toán hướng di chuyển, cập nhật thời gian Stun.
+        2. Giai đoạn Va chạm: Kiểm tra xem Jerry có đâm sầm vào Kẻ thù không (Trừ HP, gây Stun).
+        3. Giai đoạn của Kẻ thù: Tính toán AI di chuyển cho Kẻ thù (Tuần tra / Rượt đuổi).
+        
+        Tham số:
+            action (Action): Hướng di chuyển mong muốn (UP, DOWN, LEFT, RIGHT, STAY).
+        """
         state = self.state
         if state.is_win() or state.is_lose():
             return

@@ -6,10 +6,30 @@ from agents.algorithms.simulated_annealing_agent import SimulatedAnnealingAgent
 from agents.algorithms.local_beam_search_agent import LocalBeamSearchAgent
 
 class AIEvaluator:
-    """Class chịu trách nhiệm chạy các thuật toán AI và chọn ra kết quả tốt nhất."""
+    """
+    AIEvaluator - Trọng tài đánh giá và tuyển chọn AI (AI Judge).
+    
+    Đây là một lớp tiện ích (Utility class) tĩnh. Nó chịu trách nhiệm nhận vào một 
+    danh sách các tên thuật toán (ví dụ: ["BFS", "DFS", "UCS"]), tiến hành chạy song song 
+    các thuật toán này trên cùng một trạng thái trò chơi (GameState) để thi đấu.
+    
+    Kết quả trả về sẽ là AI xuất sắc nhất (tìm được đường ngắn nhất hoặc giải quyết 
+    được bài toán).
+    """
     
     @staticmethod
     def evaluate(algos: list, state, engine):
+        """
+        Đánh giá và so sánh năng lực của nhiều thuật toán trên cùng một GameState.
+        
+        Tham số:
+            algos (list): Danh sách tên các thuật toán cần chạy thi đấu (VD: ["BFS", "DFS"]).
+            state (GameState): Trạng thái bản đồ hiện tại.
+            engine (GameEngine): Đối tượng GameEngine để tham chiếu đích đến (door_pos).
+            
+        Trả về:
+            tuple: (Tên_AI_Thắng_Cuộc, Đường_đi_tối_ưu, Lịch_sử_quét_ô, Trạng_thái_thành_công)
+        """
         print(f"[AI Search] Agent dang suy nghi de chon thuat toan toi uu trong: {algos}...")
         
         best_algo_name = None

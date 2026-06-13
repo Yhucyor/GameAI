@@ -31,6 +31,15 @@ COLORS = {
 
 
 class AppController:
+    """
+    AppController - Bộ điều khiển trung tâm (Controller) của toàn bộ ứng dụng Game.
+    
+    Lớp này đóng vai trò điều phối trong mô hình MVC, chịu trách nhiệm:
+    - Khởi tạo và quản lý cửa sổ hiển thị chính (Pygame Window).
+    - Quản lý các luồng trạng thái (State Machine): MAIN_MENU, MAP_SELECT, PLAYING_MANUAL, PLAYING_AI.
+    - Lắng nghe các tương tác của người chơi (chuột, phím tắt) và điều hướng.
+    - Gọi GameEngine để chạy logic và Renderer để cập nhật hình ảnh.
+    """
     def __init__(self):
         pygame.init()
         pygame.font.init()
