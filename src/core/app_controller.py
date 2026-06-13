@@ -53,7 +53,7 @@ class AppController:
         self.font_info = pygame.font.SysFont("Courier New", 18, bold=True)
         
         self.state = "MAIN_MENU" 
-        self.selected_level = 1
+        self.selected_level = 4
         
         self.level_algos = {
             1: ["BFS", "DFS", "UCS"],
@@ -175,8 +175,27 @@ class AppController:
         win_sound_played = False
         lose_sound_played = False
         transition_timer = 0  # Timer cho hiệu ứng chuyển màn
+        
+        last_auto_scroll_time = pygame.time.get_ticks()
 
         while running:
+            current_time = pygame.time.get_ticks()
+            
+            # Auto Tick for Real-time mechanics: Level 3 (Auto Scroll) and Level 4 (Continuous Gravity)
+            if self.selected_level in [3, 4] and self.engine and not self.engine.state.is_win() and not self.engine.state.is_lose() and transition_timer == 0:
+                tick_rate = 800 if self.selected_level == 3 else 150  # Level 4 rơi/di chuyển mượt hơn (150ms)
+                if current_time - last_auto_scroll_time > tick_rate:
+                    tick_action = Action.STAY
+                    if self.selected_level == 4:
+                        keys = pygame.key.get_pressed()
+                        if keys[pygame.K_LEFT]:
+                            tick_action = Action.LEFT
+                        elif keys[pygame.K_RIGHT]:
+                            tick_action = Action.RIGHT
+                    
+                    self.engine.step(tick_action)
+                    last_auto_scroll_time = current_time
+
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     pygame.quit()
@@ -191,42 +210,26 @@ class AppController:
                     
                     if not self.engine.state.is_win() and not self.engine.state.is_lose() and transition_timer == 0:
                         action = Action.STAY
-                        if event.key == pygame.K_UP:
+                        
+                        keys = pygame.key.get_pressed()
+                        if keys[pygame.K_SPACE]:
+                            if keys[pygame.K_LEFT]:
+                                action = Action.JUMP_LEFT
+                            elif keys[pygame.K_RIGHT]:
+                                action = Action.JUMP_RIGHT
+                            else:
+                                action = Action.JUMP
+                        elif keys[pygame.K_UP]:
                             action = Action.UP
-                        elif event.key == pygame.K_DOWN:
+                        elif keys[pygame.K_DOWN]:
                             action = Action.DOWN
-                        elif event.key == pygame.K_LEFT:
+                        elif keys[pygame.K_LEFT]:
                             action = Action.LEFT
-                        elif event.key == pygame.K_RIGHT:
+                        elif keys[pygame.K_RIGHT]:
                             action = Action.RIGHT
                             
                         if action != Action.STAY:
-                            keys = pygame.key.get_pressed()
-                            is_jumping = keys[pygame.K_SPACE]
-                            
-                            # Chỉ cho phép nhảy ở các level phù hợp (VD: Level 4, 5)
-                            if is_jumping and self.selected_level in [4, 5]:
-                                state = self.engine.state
-                                if state.jerry_stunned_turns == 0:
-                                    r, c = state.jerry_pos
-                                    dr, dc = 0, 0
-                                    if action == Action.UP: dr = -1
-                                    elif action == Action.DOWN: dr = 1
-                                    elif action == Action.LEFT: dc = -1
-                                    elif action == Action.RIGHT: dc = 1
-                                    
-                                    mid_r, mid_c = r + dr, c + dc
-                                    land_r, land_c = r + 2*dr, c + 2*dc
-                                    
-                                    # Điều kiện nhảy: ô ở giữa là vật cản, ô đích hợp lệ và đi được
-                                    if 0 <= mid_r < state.grid_size and 0 <= mid_c < state.grid_size and (mid_r, mid_c) in state.walls:
-                                        if 0 <= land_r < state.grid_size and 0 <= land_c < state.grid_size and (land_r, land_c) not in state.walls:
-                                            self.engine.state = state.apply_jerry_state((land_r, land_c))
-                                            self.engine.step(Action.STAY)
-                                            self.sound_manager.play_sfx("scan", volume=0.5)
-                                            self.renderer.jerry_thought = "Wooohooo! Nhảy qua rồi!"
-                                            continue
-                                        
+                            # Tạm thời vô hiệu hóa logic nhảy qua vật cản cũ để nhường chỗ cho Vật Lý Trọng Lực mới
                             self.engine.step(action)
 
             # Kiểm tra thắng -> chuyển màn

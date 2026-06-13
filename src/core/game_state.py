@@ -32,6 +32,7 @@ class GameState:
     turn: int = 0
     score: int = 0
     costs: dict = None
+    jerry_velocity_y: int = 0  # Vận tốc trục dọc (Gravity)
 
     def get_neighbors(self, pos: Tuple[int, int]) -> list:
         """
