@@ -75,7 +75,7 @@ class MenuRenderer:
                     img = pygame.image.load(f).convert_alpha()
                     img = pygame.transform.scale(img, (80, 80))
                     self.tom_run_sprites.append(img)
-                except: pass
+                except Exception: continue
         
         self.jerry_run_sprites = []
         jerry_run_dir = os.path.join(self.assets_dir, "Jerry", "Running")
