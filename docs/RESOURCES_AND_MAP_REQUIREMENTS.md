@@ -18,7 +18,7 @@ Mọi file `level_*.json` (từ 1 đến 6) đều phải có chung format cơ b
 ### 1.2. Biến thể Map cho 6 Level
 *   **Level 1 & 2 (Top-down tĩnh):** Map ma trận chuẩn. `tilesets` định nghĩa các bề mặt có `cost` khác nhau để test BFS và A*.
 *   **Level 3 (Ống khói - Piano Tiles):** Bản thân file JSON cấu trúc là một grid dài theo chiều dọc (ví dụ: `width=10`, `height=30`). Thuộc tính `environment_params` sẽ chứa biến `"scrolling_speed": 1`, báo cho `GameEngine` biết sau mỗi turn phải tịnh tiến view xuống dưới.
-*   **Level 4 (Nóc nhà - Platformer):** File JSON cấu trúc dài theo chiều ngang. `environment_params` chứa biến `"gravity": true`. Các entity có thể định nghĩa thêm loại `jump_pad`. Mảng `zones` sẽ khoanh vùng các khu vực có `"fog_of_war"` để che khuất tầm nhìn (Partial Observable).
+*   **Level 4 (Nóc nhà - Platformer Đa Tầng):** File JSON cấu trúc ngang. `environment_params` chứa biến `"gravity": true` và `"wind_chance": 0.3`. Đặc biệt KHÔNG CÓ vực thẳm Game Over (để hỗ trợ thuật toán No Observation đi dò dẫm đập tường tìm tọa độ). Các entity có thể định nghĩa thêm loại `jump_pad`. Mảng `zones` sẽ khoanh vùng các khu vực có `"fog_of_war"` để che khuất tầm nhìn (Partial Observable).
 *   **Level 5 (Sân vườn - CSP):** Trong `zones`, cần định nghĩa một mảng `"spike_patrol_path": [(x1,y1), (x2,y2)...]` để làm Constraint cho thuật toán.
 *   **Level 6 (Nhà kho - Adversarial):** Entity `vacuum_boss` xuất hiện. Map là đấu trường mở có các chướng ngại vật rải rác.
 

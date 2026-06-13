@@ -9,6 +9,7 @@ from core.game_engine import GameEngine
 from ui.renderer import Renderer
 from ui.sound_manager import SoundManager
 from core.ai_evaluator import AIEvaluator
+from core.action import Action
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MAPS_DIR = os.path.join(os.path.dirname(BASE_DIR), "maps")
 from ui.menu_renderer import MenuRenderer
@@ -169,31 +170,29 @@ class AppController:
                             running = False
                     
                     if not self.engine.state.is_win() and not self.engine.state.is_lose() and not message:
-                        pos = self.engine.state.jerry_pos
-                        new_pos = pos
+                        action = Action.STAY
                         if event.key == pygame.K_UP:
-                            new_pos = (pos[0]-1, pos[1])
+                            action = Action.UP
                         elif event.key == pygame.K_DOWN:
-                            new_pos = (pos[0]+1, pos[1])
+                            action = Action.DOWN
                         elif event.key == pygame.K_LEFT:
-                            new_pos = (pos[0], pos[1]-1)
+                            action = Action.LEFT
                         elif event.key == pygame.K_RIGHT:
-                            new_pos = (pos[0], pos[1]+1)
+                            action = Action.RIGHT
                             
-                        # Di chuyển
-                        if new_pos != pos and 0 <= new_pos[0] < self.engine.state.grid_size and 0 <= new_pos[1] < self.engine.state.grid_size:
-                            if new_pos not in self.engine.state.walls:
-                                self.engine.state = self.engine.state.apply_jerry_move(new_pos)
-                                
-                                # Kiểm tra sang màn tiếp theo
-                                if self.engine.check_level_transition():
-                                    self.renderer = Renderer(cell_size=40, grid_size=self.engine.state.grid_size)
-                                elif self.engine.state.jerry_pos == self.engine.door_pos:
-                                    message = "CHUC MUNG! BAN DA HOAN THANH GAME!"
-                                    msg_color = (0, 229, 255)
-                                    if not win_sound_played:
-                                        self.sound_manager.play_sfx("success", volume=0.5)
-                                        win_sound_played = True
+                        # Di chuyển qua Engine
+                        if action != Action.STAY:
+                            self.engine.step(action)
+                            
+                            # Kiểm tra sang màn tiếp theo
+                            if self.engine.check_level_transition():
+                                self.renderer = Renderer(cell_size=40, grid_size=self.engine.state.grid_size)
+                            elif hasattr(self.engine, 'door_pos') and self.engine.state.jerry_pos == self.engine.door_pos:
+                                message = "CHUC MUNG! BAN DA HOAN THANH GAME!"
+                                msg_color = (0, 229, 255)
+                                if not win_sound_played:
+                                    self.sound_manager.play_sfx("success", volume=0.5)
+                                    win_sound_played = True
 
             # Vẽ game
             if self.engine:

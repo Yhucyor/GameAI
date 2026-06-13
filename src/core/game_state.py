@@ -1,47 +1,59 @@
-from dataclasses import dataclass, replace # Nhập thư viện để tạo class tự động và hàm tạo bản sao (replace)
-from typing import FrozenSet, Tuple # Nhập các kiểu dữ liệu (kiểu gợi ý) giúp code rõ ràng và an toàn hơn
+from dataclasses import dataclass, replace
+from typing import FrozenSet, Tuple, Optional
 
-@dataclass(frozen=True)   # Đánh dấu đây là Data Class bất biến (frozen=True = không thay đổi được biến sau khi tạo)
+@dataclass(frozen=True)
 class GameState:
-    tom_pos: Tuple[int, int]          # Vị trí mèo Tom, là một tuple chứa 2 số nguyên (hàng, cột)
-    jerry_pos: Tuple[int, int]        # Vị trí chuột Jerry, là một tuple chứa 2 số nguyên (hàng, cột)
-    walls: FrozenSet[Tuple[int, int]] # Tập hợp các tọa độ bức tường, dùng frozenset (tập hợp bất biến) để tránh vô tình chỉnh sửa
-    cheese_pos: Tuple[int, int]       # Vị trí pho mát, là một tuple chứa 2 số nguyên (hàng, cột)
-    grid_size: int                    # Kích thước ma trận bản đồ (ví dụ 10 nghĩa là bảng 10x10 ô)
-    turn: int = 0                     # Lượt hiện tại của trò chơi, giá trị mặc định lúc khởi tạo là 0
-    score: int = 0                    # Điểm số hiện tại của game, giá trị mặc định là 0
+    jerry_pos: Tuple[int, int]
+    jerry_hp: int
+    jerry_max_hp: int
+    jerry_stunned_turns: int
     
-    # Từ điển lưu chi phí từng ô. Tọa độ (hàng, cột) -> cost. Dành cho các bản đồ phức tạp ở Chặng 2.
+    # Danh sách kẻ thù: Tuple chứa các Tuple (id, loại, vị_trí, máu)
+    # Ví dụ: (("tom_1", "tom", (2, 3), 3),)
+    enemies: Tuple[Tuple[str, str, Tuple[int, int], int], ...]
+    
+    walls: FrozenSet[Tuple[int, int]]
+    cheese_pos: Tuple[int, int]
+    grid_size: int
+    turn: int = 0
+    score: int = 0
     costs: dict = None
 
     def get_neighbors(self, pos):
-        """Trả về danh sách các ô kề cạnh hợp lệ (không phải tường, không lọt khỏi bản đồ) từ vị trí 'pos'."""
-        r, c = pos # Giải nén tọa độ hàng (r) và cột (c) từ vị trí đầu vào
-        # Tạo danh sách các tọa độ 4 hướng (Lên, Xuống, Trái, Phải)
+        """Trả về danh sách các ô kề cạnh hợp lệ."""
+        r, c = pos
         moves = [(r-1,c), (r+1,c), (r,c-1), (r,c+1)]
-        
-        # Duyệt qua từng tọa độ mới, chỉ giữ lại tọa độ thỏa mãn điều kiện
         return [(nr,nc) for nr,nc in moves
-                if 0 <= nr < self.grid_size  # Tọa độ hàng (nr) không bị âm và không vượt quá lưới
-                and 0 <= nc < self.grid_size # Tọa độ cột (nc) không bị âm và không vượt quá lưới
-                and (nr,nc) not in self.walls] # Tọa độ không được trùng với bất kỳ ô tường nào
+                if 0 <= nr < self.grid_size
+                and 0 <= nc < self.grid_size
+                and (nr,nc) not in self.walls]
 
-    def apply_jerry_move(self, new_pos):
-        """Tạo ra một GameState hoàn toàn mới sau khi Jerry đi, State cũ giữ nguyên không bị thay đổi."""
-        # Dùng hàm replace() để sao chép object hiện tại, sau đó ghi đè giá trị jerry_pos mới và tăng turn lên 1
-        return replace(self, jerry_pos=new_pos, turn=self.turn+1)
+    def apply_jerry_state(self, new_pos, hp_change=0, stun_change=0):
+        """Cập nhật trạng thái của Jerry."""
+        new_hp = min(self.jerry_max_hp, max(0, self.jerry_hp + hp_change))
+        # Nếu hp giảm xuống 0, bất động (stun)
+        new_stun = max(0, self.jerry_stunned_turns + stun_change)
+        return replace(self, jerry_pos=new_pos, jerry_hp=new_hp, jerry_stunned_turns=new_stun)
+
+    def apply_enemies_state(self, new_enemies):
+        """Cập nhật danh sách kẻ thù."""
+        return replace(self, enemies=new_enemies)
+
+    def advance_turn(self):
+        return replace(self, turn=self.turn + 1)
 
     def is_win(self):
-        """Hàm kiểm tra thắng lợi: Trả về True nếu vị trí Jerry trùng với pho mát."""
+        """Hàm kiểm tra thắng lợi."""
         return self.jerry_pos == self.cheese_pos
 
     def is_lose(self):
-        """Hàm kiểm tra thất bại: Trả về True nếu vị trí Jerry trùng với Tom."""
-        return self.jerry_pos == self.tom_pos
-        
+        """Hàm kiểm tra thất bại: Hết máu."""
+        # Hiện tại cơ chế là hết máu thì bất động 1 turn rồi hồi 1 máu, nên game không thua ngay lập tức.
+        # Chúng ta có thể cấu hình thua nếu hết máu mà không thể hồi sinh. 
+        # Tạm thời cứ để là False nếu bạn muốn Endless Revival.
+        return False
+
     def get_cost(self, pos):
-        """Lấy chi phí khi bước vào ô 'pos'. Dùng cho UCS, A*, v.v."""
-        if self.costs is None: # Nếu bản đồ này không cấu hình mảng chi phí
-            return 1.0         # Mặc định đi vào mọi ô đều tốn 1 đơn vị chi phí
-        # Nếu có từ điển chi phí, lấy chi phí của ô đó ra. Nếu ô không có trong danh sách thì lấy 1.0.
+        if self.costs is None:
+            return 1.0
         return self.costs.get(pos, 1.0)

@@ -36,7 +36,7 @@ Hệ thống được thiết kế theo chuẩn **MVC (Model - View - Controller
 | **1** | Nhà Bếp | Uninformed Search | Grid tĩnh cơ bản. Tường và đường đi tiêu chuẩn. |
 | **2** | Phòng Khách | Informed Search | Grid tĩnh. Thêm các ô có chi phí di chuyển (Cost) khác nhau (như thảm, vũng nước). |
 | **3** | Ống Khói | Local Search | **Scrolling (Piano Tiles):** Màn hình liên tục trôi xuống sau mỗi lượt. Jerry bị ép phải liên tục tiến lên. Giải quyết bằng Local Search để tìm đường tối ưu cục bộ. |
-| **4** | Nóc Nhà | Complex Environments | **Platformer (Mario) + Fog:** Có lực hấp dẫn (Gravity), bổ sung hành động `JUMP`. Map bị che phủ bởi sương mù (Partially Observable). Gió thổi ngẫu nhiên (AND-OR Search). |
+| **4** | Nóc Nhà | Complex Environments | **Platformer Đa Tầng (Multi-tier Roof):** Có lực hấp dẫn (Gravity), hành động `JUMP`. Cố tình thiết kế KHÔNG CÓ vực thẳm chết người mà có các bức tường cao chặn lại. Điều này giúp thuật toán mù (No Observation) có thể đi lùi đập vào tường để định vị bản thân. Map phủ sương mù (Partially Observable). Gió thổi ngẫu nhiên (AND-OR Search). |
 | **5** | Sân Vườn | CSP (Constraint) | **Stealth/Patrol:** Grid tĩnh nhưng có chó Spike đi tuần tra theo quỹ đạo. Jerry phải giải bài toán thỏa mãn ràng buộc thời gian thực để không bị bắt. |
 | **6** | Nhà Kho | Adversarial Search | **Boss Fight:** Máy hút bụi di chuyển ngẫu nhiên và truy đuổi. Dùng Minimax / Expectimax để lên kế hoạch né tránh và dụ boss vào bẫy. |
 
