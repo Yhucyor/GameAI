@@ -86,7 +86,7 @@ class MenuRenderer:
                     img = pygame.image.load(f).convert_alpha()
                     img = pygame.transform.scale(img, (60, 60))
                     self.jerry_run_sprites.append(img)
-                except: pass
+                except Exception: continue
 
     def draw_pixel_button(self, rect, text, is_hover, is_active=False):
         bg_color = (60, 100, 70) if is_hover else (40, 70, 50)
