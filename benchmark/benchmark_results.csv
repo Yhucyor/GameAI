@@ -1,0 +1,11 @@
+Algorithm,Success Rate (%),Avg Time (ms),Avg Nodes Expanded,Avg Path Length
+BFS,100.0,0.17,123.0,24.0
+DFS,100.0,0.13,77.0,54.0
+UCS,100.0,0.2,123.0,24.0
+A*,100.0,0.2,87.0,24.0
+Greedy,100.0,0.07,35.0,30.0
+IDS,100.0,4.19,2850.0,24.0
+IDA*,100.0,0.17,79.0,24.0
+Hill Climbing,0.0,0.0,0.0,0.0
+Simulated Annealing,0.0,0.0,0.0,0.0
+Local Beam Search,100.0,0.34,256.0,30.0
