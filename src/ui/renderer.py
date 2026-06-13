@@ -366,6 +366,11 @@ class Renderer:
                     sprite = self.tom_sprites[frame_idx]
                     sprite_rect = sprite.get_rect(center=enemy_center)
                     self.screen.blit(sprite, sprite_rect)
+                elif etype == 'spike' and self.spike_sprites:
+                    frame_idx = (pygame.time.get_ticks() // 150) % len(self.spike_sprites)
+                    sprite = self.spike_sprites[frame_idx]
+                    sprite_rect = sprite.get_rect(center=enemy_center)
+                    self.screen.blit(sprite, sprite_rect)
                 else:
                     color = (200, 50, 50) if etype == 'spike' else COLORS['cat']
                     pygame.draw.circle(self.screen, color, enemy_center, self.cell_size // 2 - 4)

@@ -46,6 +46,22 @@ class GameEngine:
                 hp = e.properties.get('hp', 3) # Mặc định 3 máu
                 enemies_list.append((e.id, e.type, (e.y, e.x), hp))
         enemies_tuple = tuple(enemies_list)
+
+        # Parse Spike patrol path from zones
+        self.spike_patrol_path = []
+        if hasattr(self.game_map, 'zones'):
+            zones = self.game_map.zones
+            spike_patrol_path_raw = []
+            if isinstance(zones, dict):
+                spike_patrol_path_raw = zones.get("spike_patrol_path", [])
+            elif isinstance(zones, list):
+                for zone in zones:
+                    if isinstance(zone, dict) and zone.get("name") == "spike_patrol_path":
+                        spike_patrol_path_raw = zone.get("path", [])
+                        break
+            # Convert [x, y] to (y, x) row-col tuples
+            self.spike_patrol_path = [(p[1], p[0]) for p in spike_patrol_path_raw]
+
         
         walls = set()
         costs = {}
@@ -145,6 +161,10 @@ class GameEngine:
                 continue
                 
             next_epos = epos # Mặc định đứng im. Logic truy đuổi sẽ tích hợp sau cho AI Agent
+            
+            if etype == 'spike' and hasattr(self, 'spike_patrol_path') and self.spike_patrol_path:
+                next_epos = self.spike_patrol_path[(state.turn + 1) % len(self.spike_patrol_path)]
+
             
             # Kiểm tra va chạm (Kẻ thù tông Jerry khi di chuyển)
             if next_epos == state.jerry_pos:
