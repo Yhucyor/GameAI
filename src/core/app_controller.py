@@ -58,7 +58,8 @@ class AppController:
         self.level_algos = {
             1: ["BFS", "DFS", "UCS"],
             2: ["BFS", "DFS", "UCS"],
-            3: ["Hill Climbing", "Simulated Annealing", "Local Beam Search"]
+            3: ["Hill Climbing", "Simulated Annealing", "Local Beam Search"],
+            5: ["Backtracking CSP"]
         }
         
         # Âm thanh
@@ -135,7 +136,7 @@ class AppController:
                                 self.state = "MAIN_MENU"
                             else:
                                 for lvl, rect in self.map_grid_rects.items():
-                                    if rect.collidepoint(event.pos) and lvl <= 3:
+                                    if rect.collidepoint(event.pos) and lvl <= 5:
                                         self.selected_level = lvl
                                         self.state = "MAIN_MENU"
                 self.menu_renderer.draw_map_select(mouse_pos, self.btn_back_rect, self.map_grid_rects, self.selected_level)

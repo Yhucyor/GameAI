@@ -1,0 +1,63 @@
+{
+  "map_info": {
+    "id": "level_5",
+    "name": "Sân Vườn",
+    "width": 7,
+    "height": 7,
+    "ai_category": "csp",
+    "description": "Sân vườn nhà Tom. Tránh chó Spike tuần tra theo quỹ đạo bằng thuật toán Backtracking CSP."
+  },
+  "tilesets": {
+    "0": {"name": "sàn_nhà", "walkable": true, "cost": 1.0},
+    "1": {"name": "tường", "walkable": false, "cost": -1}
+  },
+  "layers": [
+    {
+      "name": "terrain",
+      "type": "tilelayer",
+      "data": [
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 1, 0, 0],
+        [0, 0, 1, 0, 0, 0, 0],
+        [0, 0, 1, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0]
+      ]
+    }
+  ],
+  "entities": [
+    {
+      "id": "player_1",
+      "type": "jerry",
+      "position": {"x": 0, "y": 6}
+    },
+    {
+      "id": "cheese_1",
+      "type": "cheese",
+      "position": {"x": 6, "y": 0}
+    },
+    {
+      "id": "spike_1",
+      "type": "spike",
+      "position": {"x": 3, "y": 4},
+      "properties": {
+        "hp": 5
+      }
+    },
+    {
+      "id": "door_next",
+      "type": "door",
+      "position": {"x": 6, "y": 0},
+      "properties": {
+        "target_map": "level_6.json"
+      }
+    }
+  ],
+  "zones": {
+    "spike_patrol_path": [
+      [3, 4], [3, 3], [4, 3], [5, 3], [5, 4], [5, 5], [4, 5], [3, 5]
+    ]
+  },
+  "environment_params": {}
+}
