@@ -48,7 +48,8 @@ class GameState:
         return [(nr,nc) for nr,nc in moves
                 if 0 <= nr < self.grid_size
                 and 0 <= nc < self.grid_size
-                and (nr,nc) not in self.walls]
+                and (nr,nc) not in self.walls
+                and self.get_cost((nr, nc)) < 3.0]
 
     def apply_jerry_state(self, new_pos: Tuple[int, int], hp_change: int = 0, stun_change: int = 0) -> 'GameState':
         """

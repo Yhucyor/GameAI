@@ -112,6 +112,17 @@ class GameEngine:
         state = state.apply_jerry_state(jerry_pos, hp_change=hp_change, stun_change=stun_change)
         
         # ================================
+        # 1.5. XỬ LÝ VA CHẠM BẪY (TRAPS)
+        # ================================
+        cost = state.get_cost(state.jerry_pos)
+        if cost >= 3.0:
+            # Dẫm bẫy: Mất 1 máu, choáng tùy theo độ nguy hiểm (cost - 2)
+            stun_turns = int(cost) - 2
+            state = state.apply_jerry_state(state.jerry_pos, hp_change=-1, stun_change=stun_turns)
+            if state.jerry_hp <= 0:
+                state = state.apply_jerry_state(state.jerry_pos, hp_change=0, stun_change=3)
+        
+        # ================================
         # 2. XỬ LÝ VA CHẠM (JERRY TÔNG KẺ THÙ)
         # ================================
         enemy_positions = {e[2]: e for e in state.enemies}
