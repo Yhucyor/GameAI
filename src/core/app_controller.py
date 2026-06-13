@@ -207,24 +207,25 @@ class AppController:
                             # Chỉ cho phép nhảy ở các level phù hợp (VD: Level 4, 5)
                             if is_jumping and self.selected_level in [4, 5]:
                                 state = self.engine.state
-                                r, c = state.jerry_pos
-                                dr, dc = 0, 0
-                                if action == Action.UP: dr = -1
-                                elif action == Action.DOWN: dr = 1
-                                elif action == Action.LEFT: dc = -1
-                                elif action == Action.RIGHT: dc = 1
-                                
-                                mid_r, mid_c = r + dr, c + dc
-                                land_r, land_c = r + 2*dr, c + 2*dc
-                                
-                                # Điều kiện nhảy: ô ở giữa là vật cản, ô đích là hợp lệ và đi được
-                                if state.is_valid_pos(mid_r, mid_c) and (mid_r, mid_c) in state.walls:
-                                    if state.is_valid_pos(land_r, land_c) and (land_r, land_c) not in state.walls:
-                                        state.jerry_pos = (land_r, land_c)
-                                        state.turn += 1
-                                        self.sound_manager.play_sfx("scan", volume=0.5)
-                                        self.renderer.jerry_thought = "Wooohooo! Nhảy qua rồi!"
-                                        continue
+                                if state.jerry_stunned_turns == 0:
+                                    r, c = state.jerry_pos
+                                    dr, dc = 0, 0
+                                    if action == Action.UP: dr = -1
+                                    elif action == Action.DOWN: dr = 1
+                                    elif action == Action.LEFT: dc = -1
+                                    elif action == Action.RIGHT: dc = 1
+                                    
+                                    mid_r, mid_c = r + dr, c + dc
+                                    land_r, land_c = r + 2*dr, c + 2*dc
+                                    
+                                    # Điều kiện nhảy: ô ở giữa là vật cản, ô đích hợp lệ và đi được
+                                    if 0 <= mid_r < state.grid_size and 0 <= mid_c < state.grid_size and (mid_r, mid_c) in state.walls:
+                                        if 0 <= land_r < state.grid_size and 0 <= land_c < state.grid_size and (land_r, land_c) not in state.walls:
+                                            self.engine.state = state.apply_jerry_state((land_r, land_c))
+                                            self.engine.step(Action.STAY)
+                                            self.sound_manager.play_sfx("scan", volume=0.5)
+                                            self.renderer.jerry_thought = "Wooohooo! Nhảy qua rồi!"
+                                            continue
                                         
                             self.engine.step(action)
 
