@@ -4,7 +4,7 @@ from agents.algorithms.ucs_agent import UCSAgent
 from agents.algorithms.simple_hill_climbing_agent import HillClimbingAgent
 from agents.algorithms.simulated_annealing_agent import SimulatedAnnealingAgent
 from agents.algorithms.local_beam_search_agent import LocalBeamSearchAgent
-
+from agents.algorithms.and_or_search_graph_agent import AndOrSearchGraphAgent
 class AIEvaluator:
     """
     AIEvaluator - Trọng tài đánh giá và tuyển chọn AI (AI Judge).
@@ -54,7 +54,8 @@ class AIEvaluator:
                 agent = SimulatedAnnealingAgent()
             elif algo_name == "Local Beam Search":
                 agent = LocalBeamSearchAgent(k=3)
-
+            elif algo_name == "Constaint Environment":
+                agent = AndOrSearchGraphAgent()
             if not agent:
                 continue
 
