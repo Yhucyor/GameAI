@@ -20,6 +20,8 @@ from agents.algorithms.idastar_agent import IDAStarAgent
 from agents.algorithms.simple_hill_climbing_agent import HillClimbingAgent
 from agents.algorithms.simulated_annealing_agent import SimulatedAnnealingAgent
 from agents.algorithms.local_beam_search_agent import LocalBeamSearchAgent
+from agents.algorithms.and_or_search_graph_agent import AndOrSearchGraphAgent
+from agents.algorithms.backtracking_csp_agent import BacktrackingCSPAgent
 
 def run_benchmark():
     map_path = os.path.join(os.path.dirname(__file__), '..', 'src', 'maps', 'level_1.json')
@@ -37,7 +39,9 @@ def run_benchmark():
         "IDA*": IDAStarAgent,
         "Hill Climbing": HillClimbingAgent,
         "Simulated Annealing": SimulatedAnnealingAgent,
-        "Local Beam Search": LocalBeamSearchAgent
+        "Local Beam Search": LocalBeamSearchAgent,
+        "AND-OR Search": AndOrSearchGraphAgent,
+        "Backtracking CSP": BacktrackingCSPAgent
     }
 
     results = []
@@ -57,6 +61,8 @@ def run_benchmark():
         
         for i in range(num_runs):
             agent = AgentClass()
+            if hasattr(agent, 'set_spike_patrol_path') and hasattr(engine, 'spike_patrol_path'):
+                agent.set_spike_patrol_path(engine.spike_patrol_path)
             
             # Khởi tạo thuật toán và đo thời gian
             start_time = time.perf_counter()
@@ -75,6 +81,16 @@ def run_benchmark():
             elif hasattr(agent, '_hill_climbing'): path = agent._hill_climbing(initial_state)
             elif hasattr(agent, '_simulated_annealing'): path = agent._simulated_annealing(initial_state)
             elif hasattr(agent, '_local_beam_search'): path = agent._local_beam_search(initial_state)
+            elif hasattr(agent, '_and_or_graph_search'):
+                plan = agent._and_or_graph_search(initial_state)
+                if plan:
+                    agent._grid_size = initial_state.grid_size
+                    agent._walls = initial_state.walls
+                    path = agent._extract_primary_path(plan, initial_state.jerry_pos)
+                else:
+                    path = []
+            elif hasattr(agent, '_solve_csp'):
+                path = agent._solve_csp(initial_state)
             
             end_time = time.perf_counter()
             exec_time_ms = (end_time - start_time) * 1000
