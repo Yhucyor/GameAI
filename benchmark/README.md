@@ -1,6 +1,6 @@
 # AI Algorithms Benchmark
 
-Thư mục này chứa kết quả Benchmark (đánh giá hiệu năng) của toàn bộ 10 thuật toán tìm kiếm đang có trong dự án **GameAI**.
+Thư mục này chứa kết quả Benchmark (đánh giá hiệu năng) của toàn bộ 12 thuật toán tìm kiếm đang có trong dự án **GameAI**.
 
 ## Quy trình Đánh giá
 - **Map sử dụng**: `level_1.json` (15x15 Bếp Lửa). 
@@ -31,3 +31,5 @@ Xem chi tiết file: [benchmark_results.csv](benchmark_results.csv)
 - **Greedy** duyệt ít Node nhất và nhanh nhất, nhưng đường đi bị dài hơn mức cần thiết (suboptimal).
 - **IDS** tìm được đường đi tối ưu nhưng tốc độ rất chậm do phải duyệt lại liên tục.
 - **Hill Climbing** và **Simulated Annealing** bị kẹt ở "Local Minima" do gặp tường, chứng tỏ các thuật toán Local Search cơ bản không phù hợp cho dạng bản đồ dích dắc.
+- **AND-OR Search** giải quyết tốt môi trường không xác định, tuy nhiên trên môi trường này đường đi chính (primary path) của nó khá dài (68 bước) và duyệt 205 nodes.
+- **Backtracking CSP** tìm được đường đi tối ưu (24 bước) rất hiệu quả (3.01 ms, 45 nodes) nhờ áp dụng kỹ thuật cắt tỉa (pruning) dựa trên khoảng cách Manhattan.
