@@ -19,22 +19,30 @@ class IDAStarAgent(BaseAgent):
         next_pos = path[1]
         return self._pos_to_action(state.jerry_pos, next_pos)
 
-    def _heuristic(self, pos, goal):
+    def _heuristic(self, pos, goal, min_step_cost=1.0):
         """Tính khoảng cách Manhattan (chi phí h)."""
-        return abs(pos[0] - goal[0]) + abs(pos[1] - goal[1])
+        distance = abs(pos[0] - goal[0]) + abs(pos[1] - goal[1])
+        return distance * min_step_cost
+
+    def _minimum_step_cost(self, state):
+        costs = [cost for cost in (state.costs or {}).values() if 0 < cost < 3.0]
+        return min(costs, default=1.0)
 
     def _ida_star(self, state):
         """Vòng lặp bên ngoài quản lý ngưỡng giới hạn (threshold) - Tương tự vòng lặp depth của IDS."""
         start = state.jerry_pos
         goal = state.cheese_pos
+        min_step_cost = self._minimum_step_cost(state)
         
         # Ngưỡng ban đầu chính là khoảng cách từ điểm xuất phát đến đích
-        threshold = self._heuristic(start, goal)
+        threshold = self._heuristic(start, goal, min_step_cost)
         
         # Vòng lặp thay cho for depth in range(0, 100)
         while True:
             # Gọi DLS với giới hạn threshold hiện tại
-            result_path, next_threshold = self._dls(state, threshold)
+            result_path, next_threshold = self._dls(
+                state, threshold, min_step_cost
+            )
             
             if result_path is not None:
                 return result_path # Tìm thấy đích ("Thành công")
@@ -45,10 +53,12 @@ class IDAStarAgent(BaseAgent):
             # Cập nhật ngưỡng mới cho vòng lặp tiếp theo
             threshold = next_threshold
 
-    def _dls(self, state, threshold):
+    def _dls(self, state, threshold, min_step_cost=None):
         """Hàm duyệt sâu giới hạn (Tương đương hàm DLS trong code của bạn)."""
         start = state.jerry_pos
         goal = state.cheese_pos
+        if min_step_cost is None:
+            min_step_cost = self._minimum_step_cost(state)
         
         # frontier dùng Stack, lưu tuple: (mảng_đường_đi, chi_phí_g_thực_tế)
         frontier = [([start], 0)]
@@ -73,8 +83,8 @@ class IDAStarAgent(BaseAgent):
                     
                 # is_cycle(): Chỉ đi tiếp nếu ô kề chưa nằm trong đường đi hiện tại (chống lặp vòng tròn)
                 if neighbor not in path:
-                    new_g = g + 1
-                    f = new_g + self._heuristic(neighbor, goal)
+                    new_g = g + state.get_cost(neighbor)
+                    f = new_g + self._heuristic(neighbor, goal, min_step_cost)
                     
                     # Nếu tổng chi phí vượt ngưỡng -> "Cutoff", ghi nhận lại giá trị f này
                     if f > threshold:

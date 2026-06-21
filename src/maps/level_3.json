@@ -3,9 +3,9 @@
     "id": "level_3",
     "name": "Ống Khói",
     "width": 15,
-    "height": 60,
+    "height": 59,
     "ai_category": "local_search",
-    "description": "Ống Khói 15x60. Jerry leo lên qua các bục gỗ, tránh lửa. Dùng Hill Climbing, Simulated Annealing, Local Beam."
+    "description": "Ống Khói 15x59. Jerry leo lên qua các bục gỗ, tránh lửa. Dùng Hill Climbing, Simulated Annealing, Local Beam."
   },
   "tilesets": {
     "0": {"name": "nền_trống", "walkable": true, "cost": 1.0},
@@ -85,7 +85,7 @@
     {
       "id": "player_1",
       "type": "jerry",
-      "position": {"x": 7, "y": 58}
+      "position": {"x": 7, "y": 10}
     },
     {
       "id": "cheese_1",

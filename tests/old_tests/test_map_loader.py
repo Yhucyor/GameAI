@@ -6,7 +6,7 @@ import time
 sys.stdout.reconfigure(encoding='utf-8')
 
 # Thêm thư mục gốc và thư mục src vào biến môi trường để Python có thể import được các module
-root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
 src_dir = os.path.join(root_dir, 'src')
 sys.path.insert(0, root_dir)
 sys.path.insert(0, src_dir)

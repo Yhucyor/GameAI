@@ -3,7 +3,7 @@ import sys
 import os
 
 # Bổ sung src/ vào sys.path để test chạy được
-sys.path.append(os.path.join(os.path.dirname(__file__), '../src'))
+sys.path.append(os.path.join(os.path.dirname(__file__), '../../src'))
 
 from core.game_state import GameState
 from core.action import Action

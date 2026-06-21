@@ -375,10 +375,20 @@ class Renderer:
                     color = (200, 50, 50) if etype == 'spike' else COLORS['cat']
                     pygame.draw.circle(self.screen, color, enemy_center, self.cell_size // 2 - 4)
 
-        # Draw Fog Overlay cho Level 4 & 5
-        if self.current_level_id in [4, 5] and hasattr(self, 'fog_surf'):
+        # Level 4 chỉ che các fog cell nằm ngoài tầm nhìn hiện tại của Jerry.
+        if self.current_level_id == 4 and state.fog_cells:
+            visible = state.get_visible_positions()
+            fog_tile = pygame.Surface(
+                (self.cell_size, self.cell_size), pygame.SRCALPHA
+            )
+            fog_tile.fill((35, 40, 55, 190))
+            for row, column in state.fog_cells - visible:
+                self.screen.blit(
+                    fog_tile,
+                    (column * self.cell_size, oy + row * self.cell_size),
+                )
+        elif self.current_level_id == 5 and hasattr(self, 'fog_surf'):
             t = pygame.time.get_ticks()
-            # Scroll sương mù từ phải qua trái
             fog_x = -(t // 30) % self.screen.get_width()
             self.screen.blit(self.fog_surf, (fog_x, oy))
             self.screen.blit(self.fog_surf, (fog_x - self.screen.get_width(), oy))

@@ -57,11 +57,11 @@ class AppController:
         
         self.level_algos = {
             1: ["BFS", "DFS", "UCS"],
-            2: ["BFS", "DFS", "UCS"],
+            2: ["Greedy Best-First", "A*", "IDA*"],
             3: ["Hill Climbing", "Simulated Annealing", "Local Beam Search"],
-            4: ["AND-OR Search"],
-            5: ["Backtracking", "AC-3"],
-            6: ["Minimax", "Expectimax"]
+            4: ["Partial Observation", "No Observation", "AND-OR Search"],
+            5: ["Backtracking", "Forward Checking", "AC-3"],
+            6: ["Minimax", "Alpha-Beta", "Expectimax"]
         }
         
         # Âm thanh
@@ -186,14 +186,10 @@ class AppController:
                 tick_rate = 800 if self.selected_level == 3 else 150  # Level 4 rơi/di chuyển mượt hơn (150ms)
                 if current_time - last_auto_scroll_time > tick_rate:
                     tick_action = Action.STAY
-                    if self.selected_level == 4:
-                        keys = pygame.key.get_pressed()
-                        if keys[pygame.K_LEFT]:
-                            tick_action = Action.LEFT
-                        elif keys[pygame.K_RIGHT]:
-                            tick_action = Action.RIGHT
-                    
-                    self.engine.step(tick_action)
+                    self.engine.step(
+                        tick_action,
+                        apply_scroll=(self.selected_level == 3),
+                    )
                     last_auto_scroll_time = current_time
 
             for event in pygame.event.get():
@@ -209,27 +205,9 @@ class AppController:
                             running = False
                     
                     if not self.engine.state.is_win() and not self.engine.state.is_lose() and transition_timer == 0:
-                        action = Action.STAY
-                        
-                        keys = pygame.key.get_pressed()
-                        if keys[pygame.K_SPACE]:
-                            if keys[pygame.K_LEFT]:
-                                action = Action.JUMP_LEFT
-                            elif keys[pygame.K_RIGHT]:
-                                action = Action.JUMP_RIGHT
-                            else:
-                                action = Action.JUMP
-                        elif keys[pygame.K_UP]:
-                            action = Action.UP
-                        elif keys[pygame.K_DOWN]:
-                            action = Action.DOWN
-                        elif keys[pygame.K_LEFT]:
-                            action = Action.LEFT
-                        elif keys[pygame.K_RIGHT]:
-                            action = Action.RIGHT
+                        action = self.action_for_key(event.key)
                             
                         if action != Action.STAY:
-                            # Tạm thời vô hiệu hóa logic nhảy qua vật cản cũ để nhường chỗ cho Vật Lý Trọng Lực mới
                             self.engine.step(action)
 
             # Kiểm tra thắng -> chuyển màn
@@ -293,6 +271,15 @@ class AppController:
             self.screen = pygame.display.set_mode((self.width, self.height))
             pygame.display.set_caption("Tom & Jerry: AI Escape - Launcher")
             self.sound_manager.play_music("bgm_menu.mp3", loops=-1, volume=0.3)
+
+    @staticmethod
+    def action_for_key(key):
+        return {
+            pygame.K_UP: Action.UP,
+            pygame.K_DOWN: Action.DOWN,
+            pygame.K_LEFT: Action.LEFT,
+            pygame.K_RIGHT: Action.RIGHT,
+        }.get(key, Action.STAY)
 
     def run_ai_visualization_loop(self, clock):
         algos = self.level_algos.get(self.selected_level, [])

@@ -99,16 +99,32 @@ pip install -r requirements.txt
 ```
 *(Yêu cầu tối thiểu phải có `pygame` trong tệp [requirements.txt](requirements.txt)).*
 
+Để phát triển, chạy test và tạo benchmark, cài thêm bộ dependency phát triển:
+```bash
+pip install -r requirements-dev.txt
+```
+
 ---
 
 ## 🚀 Hướng dẫn sử dụng
 
-Hiện tại dự án đang được triển khai các khung sườn cốt lõi. Để chạy visualizer demo:
-1. Đảm bảo bạn đã hoàn thiện code cho `map_loader.py` và `game_engine.py`.
-2. Tạo một script chạy chính (ví dụ: `main.py` ở thư mục gốc hoặc chạy trực tiếp module `visualizer.py`):
+Khởi động game từ thư mục gốc của dự án:
 ```bash
-python src/ui/visualizer.py
+python src/main.py
 ```
+
+Kiểm tra compile và chạy toàn bộ test headless:
+```bash
+python scripts/verify.py
+```
+
+### Điều khiển
+
+- Dùng bốn phím mũi tên để di chuyển ở tất cả các level.
+- Ở level 3, thao tác của Jerry không làm màn hình cuộn thêm; scrolling chạy
+  độc lập theo auto-tick của level.
+- Ở level 4, `UP` để nhảy, `DOWN` để rơi nhanh và `LEFT`/`RIGHT` để di chuyển
+  ngang. Không cần giữ phím Space.
 
 ---
 
