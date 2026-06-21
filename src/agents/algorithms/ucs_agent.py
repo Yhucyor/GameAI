@@ -44,6 +44,9 @@ class UCSAgent(BaseAgent):
             # Lấy ô có chi phí g thấp nhất ra khỏi hàng đợi ưu tiên
             g_cost, _, path = heapq.heappop(frontier)
             current = path[-1]
+
+            if g_cost > reached.get(current, float('inf')):
+                continue
             
             # Ghi nhận ô vừa được bốc ra xét vào nhật ký
             self._visited_log.append(current)
@@ -58,8 +61,7 @@ class UCSAgent(BaseAgent):
                 if hasattr(state, 'cat_pos') and neighbor == state.cat_pos:
                     continue
                     
-                # Chi phí mới = chi phí ô cha + chi phí bước đi (Trong Grid Game mặc định bằng 1)
-                new_cost = g_cost + 1
+                new_cost = g_cost + state.get_cost(neighbor)
                 
                 # Kiểm tra điều kiện tối ưu chi phí
                 if neighbor not in reached or new_cost < reached[neighbor]:

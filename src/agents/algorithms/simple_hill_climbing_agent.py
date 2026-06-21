@@ -7,7 +7,8 @@ class HillClimbingAgent(BaseAgent):
     Thuật toán local search: Chọn ngay trạng thái kế cận đầu tiên TỐT HƠN trạng thái hiện tại.
     """
     
-    def __init__(self):
+    def __init__(self, max_steps=1000):
+        self.max_steps = max_steps
         # Khởi tạo danh sách ghi log các ô đã đi qua phục vụ Visualizer vẽ animation
         self._visited_log = []
         # Lưu trữ đường đi hoàn chỉnh tìm được để file test UI có thể truy xuất
@@ -53,7 +54,9 @@ class HillClimbingAgent(BaseAgent):
         if current_pos == goal:
             return current_path
 
-        while True:
+        steps = 0
+        while steps < self.max_steps:
+            steps += 1
             # Cờ đánh dấu xem có tìm được hàng xóm nào tốt hơn (chi phí nhỏ hơn) không
             found_better_neighbor = False
             

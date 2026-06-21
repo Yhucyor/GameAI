@@ -1,6 +1,7 @@
 import os
 import sys
 import time
+
 # Cấu hình UTF-8 cho console Windows
 try:
     sys.stdout.reconfigure(encoding='utf-8')
@@ -9,7 +10,7 @@ except AttributeError:
     pass
 
 # Thiết lập đường dẫn import
-root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
 src_dir = os.path.join(root_dir, 'src')
 sys.path.insert(0, root_dir)
 sys.path.insert(0, src_dir)
@@ -19,14 +20,12 @@ from maps.map_loader import GameMap
 from core.game_state import GameState
 from ui.renderer import Renderer
 
-# Import các Agent cho Informed Search (Bạn hãy đảm bảo đường dẫn và tên class khớp với project của bạn)
-# Import các Agent cho Informed Search
-from agents.algorithms.greedy_agent import GreedyAgent
-from agents.algorithms.a_star_agent import AStarAgent
-from agents.algorithms.idastar_agent import IDAStarAgent 
+from agents.algorithms.simple_hill_climbing_agent import HillClimbingAgent
+from agents.algorithms.simulated_annealing_agent import SimulatedAnnealingAgent
+from agents.algorithms.local_beam_search_agent import LocalBeamSearchAgent
 
 def animate_with_dynamic_speed(renderer, state, visited_log, path, title):
-    """Vẽ quá trình thuật toán loang có thông tin, có thể tăng giảm tốc độ trực tiếp."""
+    """Vẽ quá trình thuật toán loang cục bộ, có thể tăng giảm tốc độ trực tiếp."""
     speed = 0.05
     if os.environ.get('SDL_VIDEODRIVER') == 'dummy':
         speed = 0.0
@@ -89,21 +88,20 @@ def animate_with_dynamic_speed(renderer, state, visited_log, path, title):
 
 def simulate_agent_decision():
     print("==================================================")
-    print("MÔ PHỎNG QUÁ TRÌNH LEVEL 2 (PHÒNG KHÁCH): INFORMED SEARCH")
+    print("MÔ PHỎNG QUÁ TRÌNH LEVEL 3 (ỐNG KHÓI): LOCAL SEARCH")
     print("==================================================")
     
     # 1. PERCEIVE
-    map_path = os.path.join(src_dir, 'maps', 'level_2.json')
+    map_path = os.path.join(src_dir, 'maps', 'level_3.json')
     if not os.path.exists(map_path):
-        map_path = os.path.join(root_dir, 'maps', 'level_2.json')
+        map_path = os.path.join(root_dir, 'maps', 'level_3.json')
         
     print(f"\n[1] PERCEIVE (Tiếp nhận): Nhìn bản đồ từ {map_path}")
     game_map = GameMap(map_path)
     
     jerry = game_map.get_entity_by_type('jerry')[0]
     cheese = game_map.get_entity_by_type('cheese')[0]
-    # Map 2 không có Tom, hàm get_entity_by_type sẽ trả về list rỗng
-    tom_list = game_map.get_entity_by_type('tom') 
+    tom_list = game_map.get_entity_by_type('tom')
     
     walls = set()
     costs = {}
@@ -111,7 +109,7 @@ def simulate_agent_decision():
         for x, tile in enumerate(row):
             if not tile.walkable:
                 walls.add((y, x))
-            costs[(y, x)] = tile.cost # Lấy cost để A* và Greedy tính toán chi phí (G-score)
+            costs[(y, x)] = tile.cost
                 
     state = GameState(
         tom_pos=(tom_list[0].y, tom_list[0].x) if tom_list else None,
@@ -123,28 +121,22 @@ def simulate_agent_decision():
     )
     print(" => Tiếp nhận thành công! Bắt đầu đưa vào não bộ xử lý...")
 
-# 2. THINK
-    print("\n[2] THINK (Suy nghĩ): Mô phỏng chạy các thuật toán Tìm Kiếm Có Thông Tin...")
+    # 2. THINK
+    print("\n[2] THINK (Suy nghĩ): Mô phỏng chạy các thuật toán Tìm Kiếm Cục Bộ...")
     agents = {
-        "Greedy": GreedyAgent(),
-        "A*": AStarAgent(),
-        "IDA*": IDAStarAgent()
+        "Hill Climbing": HillClimbingAgent(),
+        "Simulated Annealing": SimulatedAnnealingAgent(),
+        "Local Beam Search": LocalBeamSearchAgent(k=3)
     }
     
     results = {}
     for name, agent in agents.items():
-        # Lấy path từ agent (thử phương thức get_action hoặc gọi tên hàm trực tiếp tùy implementation của bạn)
-        if hasattr(agent, 'get_action'):
-            agent.get_action(state)
-            path = getattr(agent, '_current_path', [])
-        else:
-            # Fallback nếu bạn viết hàm nội bộ giống _bfs trong test_map1
-            method_name = f"_{name.replace('*', 'star').replace(' ', '_').lower()}"
-            path = getattr(agent, method_name)(state)
-            
+        # Gọi thuật toán ẩn
+        _ = agent.get_action(state)
+        path = getattr(agent, '_current_path', [])
         visited = agent.get_visited_log()
         
-        is_success = bool(path and path[-1] == state.cheese_pos)
+        is_success = path and path[-1] == state.cheese_pos
         path_len = len(path) if is_success else float('inf')
         
         results[name] = {
@@ -154,12 +146,12 @@ def simulate_agent_decision():
             "visited_count": len(visited),
             "success": is_success
         }
-        status_str = f"Thành công ({len(path)} bước)" if is_success else "Thất bại"
+        status_str = f"Thành công ({len(path)} bước)" if is_success else "Bị kẹt ở cực trị cục bộ"
         print(f" - {name}: Phân tích {results[name]['visited_count']} ô -> Trạng thái: {status_str}.")
 
     # 3. DECIDE
     print("\n[3] DECIDE (Quyết định):")
-    # Ưu tiên path ngắn nhất (đã tính chi phí nếu thuật toán làm chuẩn), số ô duyệt ít nhất
+    # Chọn thuật toán tối ưu nhất (Thành công + độ dài ngắn nhất)
     successful_algos = [k for k, v in results.items() if v['success']]
     if successful_algos:
         best_algo = min(successful_algos, key=lambda k: (results[k]['path_len'], results[k]['visited_count']))

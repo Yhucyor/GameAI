@@ -1,11 +1,20 @@
-import random, math
+import math
+import random
 from agents.base_agent import BaseAgent
 from core.action import Action
 
 class SimulatedAnnealingAgent(BaseAgent):
-    def __init__(self):
+    def __init__(self, seed=0, max_iterations=500,
+                 initial_temperature=10.0, cooling_rate=0.95):
+        self.max_iterations = max_iterations
+        self.initial_temperature = initial_temperature
+        self.cooling_rate = cooling_rate
+        self._rng = random.Random(seed)
         self._visited_log = []
         self._current_path = []
+
+    def set_seed(self, seed):
+        self._rng.seed(seed)
 
     def get_action(self, state):
         """Hàm chính được Engine gọi để lấy nước đi tiếp theo của Chuột."""
@@ -33,15 +42,15 @@ class SimulatedAnnealingAgent(BaseAgent):
 
         self._visited_log.append(current_pos)
 
-        T = 10.0
-        T_min = 0.01
-        alpha = 0.95
-        
-        while T > T_min:
+        temperature = self.initial_temperature
+
+        for _ in range(self.max_iterations):
             if current_pos == goal:
                 break
+            if temperature <= 0.01:
+                break
 
-            neighbors = state.get_neighbors(current_pos)
+            neighbors = sorted(state.get_neighbors(current_pos))
             
             # Tránh đi vào vị trí của mèo
             if hasattr(state, 'cat_pos'):
@@ -50,7 +59,7 @@ class SimulatedAnnealingAgent(BaseAgent):
             if not neighbors:
                 break
                 
-            next_pos = random.choice(neighbors)
+            next_pos = self._rng.choice(neighbors)
             next_cost = self._manhattan_distance(next_pos, goal)
 
             delta = next_cost - current_cost
@@ -59,8 +68,8 @@ class SimulatedAnnealingAgent(BaseAgent):
             if delta < 0:
                 accepted = True
             else:
-                p = math.exp(-delta / T)
-                if random.random() < p:
+                p = math.exp(-delta / temperature)
+                if self._rng.random() < p:
                     accepted = True
                     
             if accepted:
@@ -69,7 +78,7 @@ class SimulatedAnnealingAgent(BaseAgent):
                 current_path.append(current_pos)
                 self._visited_log.append(current_pos)
 
-            T = alpha * T
+            temperature *= self.cooling_rate
 
         return current_path
 
