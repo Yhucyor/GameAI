@@ -22,7 +22,7 @@ class Visualizer:
         # Đảm bảo đã init pygame font từ trước
         self.font_info = pygame.font.SysFont("Courier New", 16, bold=True)
         
-    def animate_search(self, state, visited_log: list, path: list, algo_name: str, success: bool, clock):
+    def animate_search(self, state, visited_log: list, path: list, algo_name: str, success: bool, clock, auto_close=False):
         speed = 0.05
         drawn_visited = []
         is_running = True
@@ -30,6 +30,8 @@ class Visualizer:
         
         status = "SCANNING"
         sound_triggered = False
+        finished_frames = 0
+        max_finished_frames = 60  # 2 giây ở 30 FPS
 
         while is_running:
             # Ngăn lỗi chia cho 0 khi speed quá nhỏ
@@ -77,6 +79,11 @@ class Visualizer:
                     if not sound_triggered:
                         self.sound_manager.play_sfx("fail", volume=0.5)
                         sound_triggered = True
+                
+                if auto_close:
+                    finished_frames += 1
+                    if finished_frames >= max_finished_frames:
+                        is_running = False
 
             # 3. Vẽ bảng Stats Panel
             panel_rect = pygame.Rect(10, 10, 360, 120)

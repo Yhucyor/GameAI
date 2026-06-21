@@ -1,6 +1,6 @@
 from agents.base_agent import BaseAgent
 from core.action import Action
-from typing import List, Tuple, Optional
+from typing import List, Tuple, Optional, Dict
 
 
 class BacktrackingCSPAgent(BaseAgent):
@@ -95,6 +95,11 @@ class BacktrackingCSPAgent(BaseAgent):
             # Kiểm tra prev_pos và value có kề nhau không
             if value not in self._get_neighbors(prev_pos) and value != prev_pos:
                 return False
+        
+        # C4: Đảm bảo khoảng cách Manhattan đến đích không vượt quá số bước còn lại
+        dist = abs(value[0] - self._cheese_pos[0]) + abs(value[1] - self._cheese_pos[1])
+        if hasattr(self, '_current_max_time') and dist > (self._current_max_time - var):
+            return False
         
         return True
     
@@ -250,6 +255,7 @@ class BacktrackingCSPAgent(BaseAgent):
         for attempt_max_time in [manhattan_dist, manhattan_dist + 5, manhattan_dist + 10, manhattan_dist + 15]:
             # Khởi tạo assignment với vị trí xuất phát
             initial_assignment = {0: self._start_pos}
+            self._current_max_time = attempt_max_time
             
             # Chạy backtracking
             solution = self._backtrack(initial_assignment, attempt_max_time)

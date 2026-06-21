@@ -59,7 +59,7 @@ class GameEngine:
                 spike_patrol_path_raw = zones.get("spike_patrol_path", [])
             elif isinstance(zones, list):
                 for zone in zones:
-                    if isinstance(zone, dict) and zone.get("name") == "spike_patrol_path":
+                    if isinstance(zone, dict) and (zone.get("name") == "spike_patrol_path" or zone.get("type") == "spike_patrol_path"):
                         spike_patrol_path_raw = zone.get("path", [])
                         break
             # Convert [x, y] to (y, x) row-col tuples

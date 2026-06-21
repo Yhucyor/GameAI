@@ -60,8 +60,8 @@ class AppController:
             2: ["BFS", "DFS", "UCS"],
             3: ["Hill Climbing", "Simulated Annealing", "Local Beam Search"],
             4: ["AND-OR Search"],
-            5: ["Backtracking", "AC-3"],
-            6: ["Minimax", "Expectimax"]
+            5: ["Backtracking", "Forward Checking", "AC-3"],
+            6: ["Minimax", "Alpha-Beta", "Expectimax"]
         }
         
         # Âm thanh
