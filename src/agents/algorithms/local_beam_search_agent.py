@@ -10,11 +10,15 @@ class LocalBeamSearchAgent(BaseAgent):
     và chọn ra k trạng thái tốt nhất (có khoảng cách Manhattan tới đích ngắn nhất) để đi tiếp.
     """
     
-    def __init__(self, k=5, max_steps=1000):
+    def __init__(self, k=5, max_steps=250, seed=0):
         self.k = k
         self.max_steps = max_steps
+        self._rng = random.Random(seed)
         self._visited_log = []
         self._current_path = []
+
+    def set_seed(self, seed):
+        self._rng.seed(seed)
 
     def get_action(self, state):
         self._visited_log = []
@@ -41,19 +45,21 @@ class LocalBeamSearchAgent(BaseAgent):
         visited_positions = {start}
         
         attempts = 0
-        while len(current_states) < self.k and attempts < 200:
+        while len(current_states) < self.k and attempts < self.k * 50:
             attempts += 1
             curr = start
             path = [start]
-            steps = random.randint(1, 6)
+            steps = self._rng.randint(1, 6)
             for _ in range(steps):
-                neighbors = state.get_neighbors(curr)
+                neighbors = sorted(state.get_neighbors(curr))
                 # Loại trừ vị trí mèo
                 neighbors = [n for n in neighbors if not (hasattr(state, 'cat_pos') and n == state.cat_pos)]
                 if neighbors:
-                    curr = random.choice(neighbors)
-                    if curr not in path:
-                        path.append(curr)
+                    unvisited = [neighbor for neighbor in neighbors if neighbor not in path]
+                    if not unvisited:
+                        break
+                    curr = self._rng.choice(unvisited)
+                    path.append(curr)
             if curr not in visited_positions:
                 visited_positions.add(curr)
                 current_states.append((curr, path))
@@ -79,7 +85,7 @@ class LocalBeamSearchAgent(BaseAgent):
         step_count = 0
         while step_count < self.max_steps:
             step_count += 1
-            neighbor_states = []
+            neighbor_states = {}
             
             # 2.1. Sinh các trạng thái lân cận cho mỗi trạng thái hiện tại
             for curr_pos, path in current_states:
@@ -88,29 +94,40 @@ class LocalBeamSearchAgent(BaseAgent):
                     if hasattr(state, 'cat_pos') and neighbor == state.cat_pos:
                         continue
                     if neighbor not in path: # Tránh lặp lại ô trong cùng một đường đi
-                        neighbor_states.append((neighbor, path + [neighbor]))
+                        candidate = path + [neighbor]
+                        previous = neighbor_states.get(neighbor)
+                        if previous is None or len(candidate) < len(previous):
+                            neighbor_states[neighbor] = candidate
                         
             # 2.2. Kiểm tra bế tắc
             if not neighbor_states:
-                current_states.sort(key=lambda x: self._manhattan_distance(x[0], goal))
+                current_states.sort(
+                    key=lambda x: (self._manhattan_distance(x[0], goal), x[0])
+                )
                 best_pos, best_path = current_states[0]
                 return best_path
+
+            expanded_states = list(neighbor_states.items())
                 
             # Ghi nhận tất cả các trạng thái mới mở rộng vào log
-            for neighbor, path in neighbor_states:
+            for neighbor, path in expanded_states:
                 self._visited_log.append(neighbor)
                 
             # 2.3. Kiểm tra đích
-            for neighbor, path in neighbor_states:
+            for neighbor, path in expanded_states:
                 if neighbor == goal:
                     return path
                     
             # 2.4. Lựa chọn chùm: Sắp xếp theo Manhattan distance tốt dần và giữ lại k trạng thái
-            neighbor_states.sort(key=lambda x: self._manhattan_distance(x[0], goal))
-            current_states = neighbor_states[:self.k]
+            expanded_states.sort(
+                key=lambda x: (self._manhattan_distance(x[0], goal), x[0])
+            )
+            current_states = expanded_states[:self.k]
             
         # Trả về đường đi tốt nhất tìm được sau khi hết số bước tối đa
-        current_states.sort(key=lambda x: self._manhattan_distance(x[0], goal))
+        current_states.sort(
+            key=lambda x: (self._manhattan_distance(x[0], goal), x[0])
+        )
         best_pos, best_path = current_states[0]
         return best_path
 

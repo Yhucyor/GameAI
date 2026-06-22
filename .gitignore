@@ -8,3 +8,4 @@ __pycache__/
 ./docs/week1_implementation_summary.md
 *.pyc
 .vscode
+.agents

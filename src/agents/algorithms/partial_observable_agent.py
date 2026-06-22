@@ -1,137 +1,120 @@
 import heapq
+from dataclasses import replace
+
 from agents.base_agent import BaseAgent
 from core.action import Action
+from core.environment import visible_positions
+
 
 class PartialObservableAgent(BaseAgent):
-    """
-    Thuật toán Tìm kiếm trong Môi trường Quan sát Một phần (Partially Observable).
-    (Nhóm 4: Searching in Complex Environments).
-    
-    Cơ chế (Replanning A* / Online Search cơ bản):
-    1. Agent bắt đầu mà không biết vị trí các bức tường (Belief State trống). Nó giả định mọi thứ là đường đi.
-    2. Ở mỗi lượt (Turn), cảm biến (Sensor) chỉ nhìn thấy các ô xung quanh trong bán kính `vision_radius`.
-    3. Nếu phát hiện tường thật, nó đưa vào "Trạng thái niềm tin" (Belief State / known_walls).
-    4. Nếu đường đi cũ (kế hoạch trước đó) đâm đầu vào bức tường vừa phát hiện, hủy kế hoạch.
-    5. Tính lại đường đi mới (Replanning) bằng A* dựa trên những gì nó đã khám phá được.
-    """
-    
-    def __init__(self, vision_radius=2):
-        # Bán kính tầm nhìn của Jerry (Fog of War)
+    """Online replanning with a local sensor and a remembered wall map."""
+
+    def __init__(self, vision_radius=None, max_nodes=2000):
         self.vision_radius = vision_radius
-        
-        # Belief State: Bản đồ mà Jerry tự vẽ trong não
-        self.known_walls = set()  
-        
-        # Kế hoạch di chuyển hiện tại
+        self.max_nodes = max_nodes
+        self.known_walls = set()
         self.current_path = []
-        
-        # Nhật ký suy nghĩ để Visualizer vẽ đồ họa
+        self._current_path = []
         self._visited_log = []
 
     def _update_belief_state(self, state):
-        """Cảm biến nhận diện môi trường: Quét các ô xung quanh Jerry trong bán kính."""
-        r, c = state.jerry_pos
-        for dr in range(-self.vision_radius, self.vision_radius + 1):
-            for dc in range(-self.vision_radius, self.vision_radius + 1):
-                # Quét theo khoảng cách Manhattan (hình thoi)
-                if abs(dr) + abs(dc) <= self.vision_radius:
-                    nr, nc = r + dr, c + dc
-                    if 0 <= nr < state.grid_size and 0 <= nc < state.grid_size:
-                        # Nếu ô này ngoài đời thực là tường, ghi nhớ nó vào não
-                        if (nr, nc) in state.walls:
-                            self.known_walls.add((nr, nc))
+        radius = state.vision_radius if self.vision_radius is None else self.vision_radius
+        visible = visible_positions(state.jerry_pos, state.grid_size, radius)
+        self.known_walls.update(position for position in visible if position in state.walls)
 
     def _get_belief_neighbors(self, pos, grid_size):
-        """Trả về các ô hợp lệ dựa trên NIỀM TIN (Belief State) thay vì bản đồ thực tế."""
-        r, c = pos
-        moves = [(r-1, c), (r+1, c), (r, c-1), (r, c+1)]
-        return [(nr, nc) for nr, nc in moves
-                if 0 <= nr < grid_size and 0 <= nc < grid_size
-                and (nr, nc) not in self.known_walls]
+        row, column = pos
+        candidates = (
+            (row - 1, column), (row + 1, column),
+            (row, column - 1), (row, column + 1),
+        )
+        return [
+            candidate for candidate in candidates
+            if 0 <= candidate[0] < grid_size
+            and 0 <= candidate[1] < grid_size
+            and candidate not in self.known_walls
+        ]
 
-    def _heuristic(self, pos, goal):
-        """Hàm Heuristic khoảng cách Manhattan."""
+    @staticmethod
+    def _heuristic(pos, goal):
         return abs(pos[0] - goal[0]) + abs(pos[1] - goal[1])
 
     def _replanning_astar(self, state):
-        """Tính toán đường đi bằng A* trên Không gian Niềm tin (Belief Space)."""
-        start = state.jerry_pos
-        goal = state.cheese_pos
-        
+        start, goal = state.jerry_pos, state.cheese_pos
+        frontier = [(self._heuristic(start, goal), 0, start, [start])]
+        best_cost = {start: 0}
         counter = 0
-        frontier = []
-        heapq.heappush(frontier, (self._heuristic(start, goal), counter, [start], 0.0))
-        
-        reached = set()
-        g_score = {start: 0.0}
 
-        while frontier:
-            f_val, _, path, g_val = heapq.heappop(frontier)
-            current = path[-1]
-            
-            # Ghi log những ô nó đang nhẩm tính
+        while frontier and len(self._visited_log) < self.max_nodes:
+            _, cost, current, path = heapq.heappop(frontier)
             self._visited_log.append(current)
-            
             if current == goal:
                 return path
-                
-            if current in reached:
+            if cost > best_cost.get(current, float('inf')):
                 continue
-            reached.add(current)
-            
-            # Sử dụng _get_belief_neighbors thay vì state.get_neighbors
             for neighbor in self._get_belief_neighbors(current, state.grid_size):
-                g_new = g_val + 1.0  # Tạm thời coi cost = 1 cho môi trường chưa biết
-                
-                if neighbor in g_score and g_new >= g_score[neighbor]:
+                new_cost = cost + 1
+                if new_cost >= best_cost.get(neighbor, float('inf')):
                     continue
-                    
-                g_score[neighbor] = g_new
-                f_val = g_new + self._heuristic(neighbor, goal)
+                best_cost[neighbor] = new_cost
                 counter += 1
-                heapq.heappush(frontier, (f_val, counter, path + [neighbor], g_new))
-                
+                priority = new_cost + self._heuristic(neighbor, goal)
+                heapq.heappush(
+                    frontier, (priority, new_cost, neighbor, path + [neighbor])
+                )
         return []
 
-    def get_action(self, state):
-        """Hàm chính được GameEngine gọi mỗi lượt."""
+    def _search(self, state):
+        """Simulate sensing and replanning until the goal or a bounded failure."""
+        self.known_walls = set()
         self._visited_log = []
-        
-        # 1. Nhìn xung quanh và cập nhật bản đồ trong não
+        current = state.jerry_pos
+        path = [current]
+        max_steps = state.grid_size * state.grid_size * 4
+
+        for _ in range(max_steps):
+            view = replace(state, jerry_pos=current)
+            self._update_belief_state(view)
+            plan = self._replanning_astar(view)
+            if len(plan) < 2:
+                break
+            next_position = plan[1]
+            if next_position in state.walls:
+                self.known_walls.add(next_position)
+                continue
+            current = next_position
+            path.append(current)
+            if current == state.cheese_pos:
+                self._current_path = path
+                return path
+
+        self._current_path = path
+        return path
+
+    def get_action(self, state):
+        self._visited_log = []
         self._update_belief_state(state)
-        
-        # 2. Kiểm tra kế hoạch cũ
-        # Nếu ô tiếp theo chuẩn bị bước vào bị phát hiện là tường -> Bỏ kế hoạch
-        if self.current_path:
-            next_pos = self.current_path[0]
-            if next_pos in self.known_walls:
-                self.current_path = [] # Phá hủy kế hoạch, buộc phải Replan
-        
-        # 3. Lập kế hoạch mới nếu cần thiết
+        if self.current_path and self.current_path[0] in self.known_walls:
+            self.current_path = []
         if not self.current_path:
             path = self._replanning_astar(state)
-            if not path or len(path) < 2:
-                return Action.STAY # Hết đường cứu chữa
-            
-            # Cắt bỏ vị trí xuất phát, lưu lại các bước tương lai
+            if len(path) < 2:
+                self._current_path = path
+                return Action.STAY
             self.current_path = path[1:]
-            
-        # 4. Lấy nước đi đầu tiên trong kế hoạch và thực thi
-        next_pos = self.current_path.pop(0)
-        
-        return self._pos_to_action(state.jerry_pos, next_pos)
+            self._current_path = path
+        next_position = self.current_path.pop(0)
+        return self._pos_to_action(state.jerry_pos, next_position)
 
-    def _pos_to_action(self, pos, next_pos):
-        dr = next_pos[0] - pos[0]
-        dc = next_pos[1] - pos[1]
-        mapping = {
-            (-1, 0): Action.UP, 
+    @staticmethod
+    def _pos_to_action(pos, next_pos):
+        delta = next_pos[0] - pos[0], next_pos[1] - pos[1]
+        return {
+            (-1, 0): Action.UP,
             (1, 0): Action.DOWN,
-            (0, -1): Action.LEFT, 
-            (0, 1): Action.RIGHT
-        }
-        return mapping.get((dr, dc), Action.STAY)
+            (0, -1): Action.LEFT,
+            (0, 1): Action.RIGHT,
+        }.get(delta, Action.STAY)
 
     def get_visited_log(self):
-        """Trả về log để AIEvaluator và Visualizer vẽ."""
         return self._visited_log
