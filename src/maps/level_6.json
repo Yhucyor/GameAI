@@ -51,7 +51,7 @@
     },
     {
       "id": "boss_1",
-      "type": "vacuum_boss",
+      "type": "tom",
       "position": {"x": 5, "y": 5},
       "properties": {
         "hp": 10,

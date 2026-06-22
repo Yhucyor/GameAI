@@ -13,9 +13,9 @@ Kiến trúc MVC của dự án đang vận hành cực kỳ trơn tru. Sự tá
 Hệ thống Algorithms hiện tại đang có:
 *   ✅ **Nhóm 1 & 2 (Tìm kiếm Mù / Có Thông tin):** `bfs`, `dfs`, `ucs`, `greedy`, `a_star`, `ids`, `idastar`.
 *   ✅ **Nhóm 3 (Tìm kiếm Cục bộ):** `hill_climbing`, `simulated_annealing`, `local_beam`.
-*   ❌ **Nhóm 4 (Complex Environments):** Mã nguồn các thuật toán Môi trường bất định (Partial Observation, No Observation, AND-OR Search) chưa được đồng bộ/lưu vĩnh viễn vào hệ thống file hiện hành. Cần tích hợp lại.
-*   ❌ **Nhóm 5 (CSP):** Chưa có thuật toán Backtracking Search cho Chó Spike (Level 5).
-*   ❌ **Nhóm 6 (Adversarial Search):** Chưa có thuật toán Minimax / Alpha-Beta cho trận đánh Boss (Level 6).
+*   ✅ **Nhóm 4 (Complex Environments):** Đã tích hợp `Partial Observable`, `No Observation`, `AND-OR Search`.
+*   ✅ **Nhóm 5 (CSP):** Đã bổ sung `Backtracking Search`, `Forward Checking`, `AC-3` cho các màn chơi có chướng ngại vật di động (Level 5).
+*   ✅ **Nhóm 6 (Adversarial Search):** Đã hoàn thiện `Minimax`, `Alpha-Beta Pruning`, `Expectimax` cho trận đánh Boss (Level 6).
 
 ## 3. BẢN ĐỒ MÀN CHƠI (MAPS) - TÌNH TRẠNG: 50%
 *   ✅ **Đã hoàn thiện file JSON:** `level_1.json`, `level_2.json`, `level_3.json`.

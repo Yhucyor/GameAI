@@ -98,6 +98,19 @@ class Renderer:
                 except Exception as e:
                     print(f"[Renderer Warning] Loi tai sprite Tom {f}: {e}")
 
+        # Tải sprites Spike
+        self.spike_sprites = []
+        spike_standing_dir = os.path.join(self.assets_dir, "Spike", "Standing")
+        if os.path.exists(spike_standing_dir):
+            spike_files = sorted(glob.glob(os.path.join(spike_standing_dir, "*.png")))
+            for f in spike_files:
+                try:
+                    img = pygame.image.load(f).convert_alpha()
+                    img = pygame.transform.scale(img, (self.cell_size - 4, self.cell_size - 4))
+                    self.spike_sprites.append(img)
+                except Exception as e:
+                    print(f"[Renderer Warning] Loi tai sprite Spike {f}: {e}")
+
     def load_level_assets(self, level_id):
         """Tai background va tile sprites rieng cho tung level."""
         if self.current_level_id == level_id:
@@ -445,7 +458,7 @@ class Renderer:
         # Boss HP bar (Level 6)
         if hasattr(state, 'enemies') and state.enemies:
             for (eid, etype, epos, ehp) in state.enemies:
-                if etype == 'vacuum_boss' and ehp > 0:
+                if etype in ['vacuum_boss', 'tom', 'enemy_adversarial'] and ehp > 0:
                     bar_w = 150
                     bar_x = w // 2 - bar_w // 2
                     bar_y = 55

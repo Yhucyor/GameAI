@@ -15,6 +15,11 @@ from agents.algorithms.partial_observable_agent import PartialObservableAgent
 from agents.algorithms.simple_hill_climbing_agent import HillClimbingAgent
 from agents.algorithms.simulated_annealing_agent import SimulatedAnnealingAgent
 from agents.algorithms.ucs_agent import UCSAgent
+from agents.algorithms.forward_checking_csp_agent import ForwardCheckingCSPAgent
+from agents.algorithms.ac3_csp_agent import AC3CSPAgent
+from agents.algorithms.minimax_agent import MinimaxAgent
+from agents.algorithms.alpha_beta_agent import AlphaBetaAgent
+from agents.algorithms.expectimax_agent import ExpectimaxAgent
 
 
 class UnknownAlgorithmError(KeyError):
@@ -67,12 +72,12 @@ OFFICIAL_ALGORITHMS: Tuple[AlgorithmSpec, ...] = (
                   AndOrSearchGraphAgent, '_search', ('AND-OR',)),
     AlgorithmSpec('Backtracking', 'CSP', 5, BacktrackingCSPAgent,
                   '_solve_csp', ('Backtracking CSP',)),
-    AlgorithmSpec('Forward Checking', 'CSP', 5, None),
-    AlgorithmSpec('AC-3', 'CSP', 5, None, aliases=('AC3',)),
-    AlgorithmSpec('Minimax', 'Adversarial Search', 6, None),
-    AlgorithmSpec('Alpha-Beta', 'Adversarial Search', 6, None,
+    AlgorithmSpec('Forward Checking', 'CSP', 5, ForwardCheckingCSPAgent, '_solve_csp'),
+    AlgorithmSpec('AC-3', 'CSP', 5, AC3CSPAgent, '_solve_csp', aliases=('AC3',)),
+    AlgorithmSpec('Minimax', 'Adversarial Search', 6, MinimaxAgent),
+    AlgorithmSpec('Alpha-Beta', 'Adversarial Search', 6, AlphaBetaAgent,
                   aliases=('Alpha Beta',)),
-    AlgorithmSpec('Expectimax', 'Adversarial Search', 6, None),
+    AlgorithmSpec('Expectimax', 'Adversarial Search', 6, ExpectimaxAgent),
 )
 
 
