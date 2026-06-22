@@ -53,12 +53,15 @@ class AppController:
         self.font_info = pygame.font.SysFont("Courier New", 18, bold=True)
         
         self.state = "MAIN_MENU" 
-        self.selected_level = 1
+        self.selected_level = 4
         
         self.level_algos = {
             1: ["BFS", "DFS", "UCS"],
-            2: ["BFS", "DFS", "UCS"],
-            3: ["Hill Climbing", "Simulated Annealing", "Local Beam Search"]
+            2: ["Greedy Best-First", "A*", "IDA*"],
+            3: ["Hill Climbing", "Simulated Annealing", "Local Beam Search"],
+            4: ["Partial Observation", "No Observation", "AND-OR Search"],
+            5: ["Backtracking", "Forward Checking", "AC-3"],
+            6: ["Minimax", "Alpha-Beta", "Expectimax"]
         }
         
         # Âm thanh
@@ -73,6 +76,9 @@ class AppController:
         self.project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         self.assets_dir = os.path.join(self.project_root, "Assets")
         self.menu_renderer = MenuRenderer(self.screen, self.width, self.height, self.assets_dir)
+        
+        # Phát nhạc nền menu
+        self.sound_manager.play_music("bgm_menu.mp3", loops=-1, volume=0.3)
         
         # Nút UI
         btn_w, btn_h = 240, 50
@@ -135,7 +141,7 @@ class AppController:
                                 self.state = "MAIN_MENU"
                             else:
                                 for lvl, rect in self.map_grid_rects.items():
-                                    if rect.collidepoint(event.pos) and lvl <= 3:
+                                    if rect.collidepoint(event.pos):
                                         self.selected_level = lvl
                                         self.state = "MAIN_MENU"
                 self.menu_renderer.draw_map_select(mouse_pos, self.btn_back_rect, self.map_grid_rects, self.selected_level)
@@ -155,6 +161,10 @@ class AppController:
             
         self.engine = GameEngine(map_path)
         self.renderer = Renderer(cell_size=40, grid_size=self.engine.state.grid_size)
+        self.renderer.load_level_assets(self.selected_level)
+        
+        # Chuyển nhạc nền sang chase mode
+        self.sound_manager.play_music("bgm_chase.mp3", loops=-1, volume=0.25)
         
         self.state = "PLAYING_MANUAL"
 
@@ -164,8 +174,24 @@ class AppController:
         msg_color = COLORS['title']
         win_sound_played = False
         lose_sound_played = False
+        transition_timer = 0  # Timer cho hiệu ứng chuyển màn
+        
+        last_auto_scroll_time = pygame.time.get_ticks()
 
         while running:
+            current_time = pygame.time.get_ticks()
+            
+            # Auto Tick for Real-time mechanics: Level 3 (Auto Scroll) and Level 4 (Continuous Gravity)
+            if self.selected_level in [3, 4] and self.engine and not self.engine.state.is_win() and not self.engine.state.is_lose() and transition_timer == 0:
+                tick_rate = 800 if self.selected_level == 3 else 150  # Level 4 rơi/di chuyển mượt hơn (150ms)
+                if current_time - last_auto_scroll_time > tick_rate:
+                    tick_action = Action.STAY
+                    self.engine.step(
+                        tick_action,
+                        apply_scroll=(self.selected_level == 3),
+                    )
+                    last_auto_scroll_time = current_time
+
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     pygame.quit()
@@ -178,75 +204,63 @@ class AppController:
                             self.state = "PLAYING_AI"
                             running = False
                     
-                    if not self.engine.state.is_win() and not self.engine.state.is_lose() and not message:
-                        action = Action.STAY
-                        if event.key == pygame.K_UP:
-                            action = Action.UP
-                        elif event.key == pygame.K_DOWN:
-                            action = Action.DOWN
-                        elif event.key == pygame.K_LEFT:
-                            action = Action.LEFT
-                        elif event.key == pygame.K_RIGHT:
-                            action = Action.RIGHT
+                    if not self.engine.state.is_win() and not self.engine.state.is_lose() and transition_timer == 0:
+                        action = self.action_for_key(event.key)
                             
-                        # Di chuyển qua Engine
                         if action != Action.STAY:
                             self.engine.step(action)
-                            
-                            # Kiểm tra sang màn tiếp theo
-                            if self.engine.check_level_transition():
-                                self.renderer = Renderer(cell_size=40, grid_size=self.engine.state.grid_size)
-                            elif hasattr(self.engine, 'door_pos') and self.engine.state.jerry_pos == self.engine.door_pos:
-                                message = "CHUC MUNG! BAN DA HOAN THANH GAME!"
-                                msg_color = (0, 229, 255)
-                                if not win_sound_played:
-                                    self.sound_manager.play_sfx("success", volume=0.5)
-                                    win_sound_played = True
+
+            # Kiểm tra thắng -> chuyển màn
+            if self.engine.state.is_win() and transition_timer == 0:
+                if not win_sound_played:
+                    self.sound_manager.play_sfx("success", volume=0.5)
+                    win_sound_played = True
+                transition_timer = pygame.time.get_ticks()
+                message = "JERRY LAY DUOC PHO MAI!"
+                msg_color = (100, 255, 100)
+                self.renderer.jerry_thought = "Ngon qua! Di tiep thoi!"
+
+            # Sau 2 giây -> chuyển màn tiếp theo
+            if transition_timer > 0 and pygame.time.get_ticks() - transition_timer > 2000:
+                next_level = self.selected_level + 1
+                if next_level <= 6:
+                    next_map = os.path.join(MAPS_DIR, f"level_{next_level}.json")
+                    if os.path.exists(next_map):
+                        self.selected_level = next_level
+                        self.engine = GameEngine(next_map)
+                        self.renderer = Renderer(cell_size=40, grid_size=self.engine.state.grid_size)
+                        self.renderer.load_level_assets(self.selected_level)
+                        message = ""
+                        win_sound_played = False
+                        transition_timer = 0
+                        continue
+                # Hết game (qua hết 6 màn hoặc không có màn tiếp)
+                message = "CHUC MUNG! HOAN THANH TAT CA!"
+                msg_color = (0, 229, 255)
+                transition_timer = 0  # Dừng auto-transition
 
             # Vẽ game
             if self.engine:
                 self.renderer.draw_state(self.engine.state, flip=False)
                 
-                # Vẽ cánh cửa dịch chuyển phát sáng
+                # Vẽ cánh cửa (offset bởi hud_height)
                 if hasattr(self.engine, 'door_pos') and self.engine.door_pos is not None:
+                    oy = self.renderer.hud_height
                     door_rect = pygame.Rect(self.engine.door_pos[1] * self.renderer.cell_size, 
-                                            self.engine.door_pos[0] * self.renderer.cell_size, 
+                                            oy + self.engine.door_pos[0] * self.renderer.cell_size, 
                                             self.renderer.cell_size, self.renderer.cell_size)
                     self.renderer.draw_door(door_rect)
                 
-                # Trạng thái thắng thua
-                if self.engine.state.is_win():
-                    if not win_sound_played:
-                        self.sound_manager.play_sfx("success", volume=0.5)
-                        win_sound_played = True
-                    message = "JERRY THẮNG! Đã lấy được Phô Mai!"
-                    msg_color = (100, 255, 100)
-                elif self.engine.state.is_lose():
-                    if not lose_sound_played:
-                        self.sound_manager.play_sfx("fail", volume=0.5)
-                        lose_sound_played = True
-                    message = "JERRY THUA! Tom đã bắt được!"
-                    msg_color = (255, 64, 129)
-
-                # Vẽ Text Banners tuyệt đẹp
+                # Banner thông báo giữa màn hình
                 if message:
+                    grid_w = self.renderer.grid_size * self.renderer.cell_size
+                    grid_mid_y = self.renderer.hud_height + (self.renderer.grid_size * self.renderer.cell_size) // 2
                     txt_surf = self.font_subtitle.render(message, True, msg_color)
-                    rect = txt_surf.get_rect(center=(self.renderer.grid_size * self.renderer.cell_size // 2, 30))
-                    
-                    # Panel mờ nền chữ
+                    rect = txt_surf.get_rect(center=(grid_w // 2, grid_mid_y))
                     bg_rect = pygame.Rect(rect.left - 15, rect.top - 8, rect.width + 30, rect.height + 16)
                     pygame.draw.rect(self.renderer.screen, (20, 18, 32), bg_rect, border_radius=8)
                     pygame.draw.rect(self.renderer.screen, msg_color, bg_rect, width=2, border_radius=8)
                     self.renderer.screen.blit(txt_surf, rect)
-                    
-                    esc_surf = self.font_info.render("ESC: Quay lại Menu chính", True, COLORS['text'])
-                    esc_rect = esc_surf.get_rect(center=(self.renderer.grid_size * self.renderer.cell_size // 2, 75))
-                    self.renderer.screen.blit(esc_surf, esc_rect)
-                else:
-                    # In game hint cho AI
-                    hint_surf = self.font_info.render("Nhấn F3 để Agent tìm đường tối ưu", True, (0, 229, 255))
-                    hint_rect = hint_surf.get_rect(center=(self.renderer.grid_size * self.renderer.cell_size // 2, self.renderer.grid_size * self.renderer.cell_size - 20))
-                    self.renderer.screen.blit(hint_surf, hint_rect)
 
                 pygame.display.flip()
 
@@ -256,6 +270,16 @@ class AppController:
             self.state = "MAIN_MENU"
             self.screen = pygame.display.set_mode((self.width, self.height))
             pygame.display.set_caption("Tom & Jerry: AI Escape - Launcher")
+            self.sound_manager.play_music("bgm_menu.mp3", loops=-1, volume=0.3)
+
+    @staticmethod
+    def action_for_key(key):
+        return {
+            pygame.K_UP: Action.UP,
+            pygame.K_DOWN: Action.DOWN,
+            pygame.K_LEFT: Action.LEFT,
+            pygame.K_RIGHT: Action.RIGHT,
+        }.get(key, Action.STAY)
 
     def run_ai_visualization_loop(self, clock):
         algos = self.level_algos.get(self.selected_level, [])
@@ -271,4 +295,5 @@ class AppController:
         self.state = "MAIN_MENU"
         self.screen = pygame.display.set_mode((self.width, self.height))
         pygame.display.set_caption("Tom & Jerry: AI Escape - Pixel Art")
+        self.sound_manager.play_music("bgm_menu.mp3", loops=-1, volume=0.3)
 

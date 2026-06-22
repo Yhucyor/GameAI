@@ -21,20 +21,26 @@ class AStarAgent(BaseAgent):
         next_pos = path[1]
         return self._pos_to_action(state.jerry_pos, next_pos)
 
-    def _heuristic(self, pos, goal):
+    def _heuristic(self, pos, goal, min_step_cost=1.0):
         """Tính toán khoảng cách Manhattan từ vị trí pos đến goal."""
-        return abs(pos[0] - goal[0]) + abs(pos[1] - goal[1])
+        distance = abs(pos[0] - goal[0]) + abs(pos[1] - goal[1])
+        return distance * min_step_cost
+
+    def _minimum_step_cost(self, state):
+        costs = [cost for cost in (state.costs or {}).values() if 0 < cost < 3.0]
+        return min(costs, default=1.0)
 
     def _astar(self, state):
         """Hàm thuật toán A* Graph Search xử lý duyệt đồ thị cốt lõi."""
         start = state.jerry_pos
         goal  = state.cheese_pos
+        min_step_cost = self._minimum_step_cost(state)
         
         # 1. Khởi tạo tập FRONTIER = {Start}
         # Cấu trúc phần tử trong heap: (f_score, counter, path, g_score)
         # counter giúp tránh lỗi so sánh trực tiếp path khi f_score bằng nhau.
         counter = 0
-        h_start = self._heuristic(start, goal)
+        h_start = self._heuristic(start, goal, min_step_cost)
         f_start = 0.0 + h_start
         
         frontier = []
@@ -75,7 +81,7 @@ class AStarAgent(BaseAgent):
                     
                 # Cập nhật chi phí tốt nhất cho neighbor
                 g_score[neighbor] = g_new
-                h_val = self._heuristic(neighbor, goal)
+                h_val = self._heuristic(neighbor, goal, min_step_cost)
                 f_val = g_new + h_val
                 counter += 1
                 

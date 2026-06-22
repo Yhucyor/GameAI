@@ -4,6 +4,10 @@ import time
 import pandas as pd
 import matplotlib.pyplot as plt
 
+# Fix encoding cho Windows console
+if sys.platform == 'win32':
+    sys.stdout.reconfigure(encoding='utf-8')
+
 # Thêm đường dẫn thư mục gốc để import module
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'src')))
 
@@ -25,11 +29,76 @@ from agents.algorithms.simulated_annealing_agent import SimulatedAnnealingAgent
 from agents.algorithms.local_beam_search_agent import LocalBeamSearchAgent
 from agents.algorithms.and_or_search_graph_agent import AndOrSearchGraphAgent
 from agents.algorithms.backtracking_csp_agent import BacktrackingCSPAgent
+from agents.algorithms.forward_checking_csp_agent import ForwardCheckingCSPAgent
+from agents.algorithms.ac3_csp_agent import AC3CSPAgent
+from agents.algorithms.minimax_agent import MinimaxAgent
+from agents.algorithms.alpha_beta_agent import AlphaBetaAgent
+from agents.algorithms.expectimax_agent import ExpectimaxAgent
+from agents.algorithms.partial_observable_agent import PartialObservableAgent
+from agents.algorithms.no_observation_agent import NoObservationAgent
+from core.action import Action
+
+def simulate_step_by_step_agent(agent, state, engine, max_steps=50):
+    """Mô phỏng các agent lấy hành động từng bước (như Minimax, Expectimax, PO)."""
+    path = [state.jerry_pos]
+    current_state = state
+    for step in range(max_steps):
+        if current_state.jerry_pos == current_state.cheese_pos:
+            break
+        
+        # Agent chọn hành động
+        action = agent.get_action(current_state)
+        if action == Action.STAY:
+            # Minimax có thể trả về STAY nếu không tìm thấy đường hoặc bị ép
+            break
+            
+        r, c = current_state.jerry_pos
+        dr, dc = 0, 0
+        if action == Action.UP: dr = -1
+        elif action == Action.DOWN: dr = 1
+        elif action == Action.LEFT: dc = -1
+        elif action == Action.RIGHT: dc = 1
+        
+        nr, nc = r + dr, c + dc
+        if 0 <= nr < current_state.grid_size and 0 <= nc < current_state.grid_size and (nr, nc) not in current_state.walls:
+            jerry_pos = (nr, nc)
+        else:
+            jerry_pos = current_state.jerry_pos
+            
+        current_state = current_state.apply_jerry_state(jerry_pos)
+        
+        # Boss đuổi theo (Adversarial)
+        new_enemies = []
+        for (eid, etype, epos, ehp) in current_state.enemies:
+            if etype in ['vacuum_boss', 'enemy_adversarial', 'tom']:
+                best_move = epos
+                best_dist = abs(epos[0] - jerry_pos[0]) + abs(epos[1] - jerry_pos[1])
+                for bdr, bdc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+                    bnr, bnc = epos[0] + bdr, epos[1] + bdc
+                    if 0 <= bnr < current_state.grid_size and 0 <= bnc < current_state.grid_size and (bnr, bnc) not in current_state.walls:
+                        dist = abs(bnr - jerry_pos[0]) + abs(bnc - jerry_pos[1])
+                        if dist < best_dist:
+                            best_dist = dist
+                            best_move = (bnr, bnc)
+                new_enemies.append((eid, etype, best_move, ehp))
+            else:
+                new_enemies.append((eid, etype, epos, ehp))
+                
+        current_state = current_state.apply_enemies_state(tuple(new_enemies))
+        path.append(current_state.jerry_pos)
+        
+        # Kiểm tra boss bắt
+        for (eid, etype, epos, ehp) in current_state.enemies:
+            if etype in ['vacuum_boss', 'enemy_adversarial', 'tom'] and epos == current_state.jerry_pos:
+                return path # Bị bắt, kết thúc
+                
+    return path
 
 def run_benchmark():
-    map_path = os.path.join(os.path.dirname(__file__), '..', 'src', 'maps', 'level_1.json')
+    # CHỌN MAP 6: Chứa nhiều độ phức tạp (bẫy, không gian rộng, có Boss đối kháng)
+    # Map này là phù hợp nhất để thử nghiệm tổng hợp 18 thuật toán
+    map_path = os.path.join(os.path.dirname(__file__), '..', 'src', 'maps', 'level_6.json')
     engine = GameEngine(map_path)
-    # Không cần gọi engine.load_level(1) vì nó tự gọi trong __init__
     initial_state = engine.state
 
     algorithms = {
@@ -44,12 +113,19 @@ def run_benchmark():
         "Simulated Annealing": SimulatedAnnealingAgent,
         "Local Beam Search": LocalBeamSearchAgent,
         "AND-OR Search": AndOrSearchGraphAgent,
-        "Backtracking CSP": BacktrackingCSPAgent
+        "Backtracking CSP": BacktrackingCSPAgent,
+        "Forward Checking CSP": ForwardCheckingCSPAgent,
+        "AC-3 CSP": AC3CSPAgent,
+        "Minimax": MinimaxAgent,
+        "Alpha-Beta Pruning": AlphaBetaAgent,
+        "Expectimax": ExpectimaxAgent,
+        "Partial Observable": PartialObservableAgent,
+        "No Observation": NoObservationAgent
     }
 
     results = []
 
-    print("Bắt đầu Benchmark trên Map Level 1...\n")
+    print("Bắt đầu Benchmark trên Map Level 6 (Nhà Kho)...\n")
 
     pygame.init()
     pygame.font.init()
@@ -82,7 +158,9 @@ def run_benchmark():
             # Một số agent trả về path qua các hàm nội bộ, ta sẽ gọi hàm đó để tính time
             # Cấu trúc chung của các thuật toán: _bfs, _dfs, _ucs, _a_star...
             path = []
-            if hasattr(agent, '_bfs'): path = agent._bfs(initial_state)
+            if name in ["Minimax", "Alpha-Beta Pruning", "Expectimax", "Partial Observable", "No Observation"]:
+                path = simulate_step_by_step_agent(agent, initial_state, engine)
+            elif hasattr(agent, '_bfs'): path = agent._bfs(initial_state)
             elif hasattr(agent, '_dfs'): path = agent._dfs(initial_state)
             elif hasattr(agent, '_ucs'): path = agent._ucs(initial_state)
             elif hasattr(agent, '_astar'): path = agent._astar(initial_state)
@@ -102,6 +180,9 @@ def run_benchmark():
                     path = []
             elif hasattr(agent, '_solve_csp'):
                 path = agent._solve_csp(initial_state)
+            else:
+                action = agent.get_action(initial_state)
+                path = getattr(agent, '_current_path', [])
             
             end_time = time.perf_counter()
             exec_time_ms = (end_time - start_time) * 1000

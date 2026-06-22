@@ -1,0 +1,146 @@
+{
+  "map_info": {
+    "id": "level_4",
+    "name": "Nóc Nhà",
+    "width": 15,
+    "height": 15,
+    "ai_category": "complex_environments",
+    "description": "Nóc Nhà 15x15 ban đêm. Sương mù che phủ, gió thổi ngẫu nhiên. Dùng Partial Observable, AND-OR Search, No Observation."
+  },
+  "tilesets": {
+    "0": {
+      "name": "bầu_trời",
+      "walkable": true,
+      "cost": 1.0
+    },
+    "1": {
+      "name": "tường_gạch",
+      "walkable": false,
+      "cost": -1
+    },
+    "2": {
+      "name": "mái_nhà",
+      "walkable": false,
+      "cost": -1
+    },
+    "3": {
+      "name": "sương_mù",
+      "walkable": true,
+      "cost": 2.0
+    },
+    "4": {
+      "name": "ống_khói",
+      "walkable": false,
+      "cost": -1
+    },
+    "5": {
+      "name": "trap",
+      "walkable": true,
+      "cost": 5.0
+    }
+  },
+  "layers": [
+    {
+      "name": "terrain",
+      "type": "tilelayer",
+      "data": [
+        [1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+        [1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+        [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 1],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        [0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 0, 0, 0, 1],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        [0, 0, 0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 0, 1],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        [1, 1, 0, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        [2, 2, 2, 3, 3, 2, 2, 2, 4, 2, 2, 2, 2, 2, 1],
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+      ]
+    }
+  ],
+  "entities": [
+    {
+      "id": "player_1",
+      "type": "jerry",
+      "position": {
+        "x": 2,
+        "y": 11
+      }
+    },
+    {
+      "id": "cheese_1",
+      "type": "cheese",
+      "position": {
+        "x": 12,
+        "y": 3
+      }
+    },
+    {
+      "id": "door_next",
+      "type": "door",
+      "position": {
+        "x": 13,
+        "y": 3
+      },
+      "properties": {
+        "target_map": "level_5.json"
+      }
+    }
+  ],
+  "zones": [
+    {
+      "type": "fog_of_war",
+      "area": [
+        [
+          1,
+          6
+        ],
+        [
+          1,
+          7
+        ],
+        [
+          1,
+          8
+        ],
+        [
+          2,
+          6
+        ],
+        [
+          2,
+          7
+        ],
+        [
+          2,
+          8
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          5,
+          7
+        ],
+        [
+          6,
+          6
+        ],
+        [
+          6,
+          7
+        ]
+      ]
+    }
+  ],
+  "environment_params": {
+    "gravity": true,
+    "wind_chance": 0.3,
+    "vision_radius": 2
+  }
+}

@@ -6,3 +6,6 @@ class Action(Enum): # Tạo lớp Action kế thừa từ Enum để giới hạ
     LEFT = "LEFT"   # Hành động di chuyển Trái
     RIGHT = "RIGHT" # Hành động di chuyển Phải
     STAY = "STAY"   # Hành động Đứng yên (Không di chuyển)
+    JUMP = "JUMP"   # Hành động Nhảy (Dành cho Platformer)
+    JUMP_LEFT = "JUMP_LEFT" # Nhảy chéo sang trái
+    JUMP_RIGHT = "JUMP_RIGHT" # Nhảy chéo sang phải
