@@ -14,6 +14,9 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 's
 from core.game_engine import GameEngine
 
 # Import các thuật toán
+import pygame
+from ui.renderer import Renderer
+from ui.visualizer import Visualizer
 from agents.algorithms.bfs_agent import BFSAgent
 from agents.algorithms.dfs_agent import DFSAgent
 from agents.algorithms.ucs_agent import UCSAgent
@@ -124,6 +127,14 @@ def run_benchmark():
 
     print("Bắt đầu Benchmark trên Map Level 6 (Nhà Kho)...\n")
 
+    pygame.init()
+    pygame.font.init()
+    pygame.display.set_caption("Visual Benchmark Runner")
+    renderer = Renderer(cell_size=40, grid_size=engine.state.grid_size)
+    renderer.load_level_assets(6)
+    visualizer = Visualizer(renderer)
+    clock = pygame.time.Clock()
+
     for name, AgentClass in algorithms.items():
         print(f"Đang chạy thuật toán: {name}...")
         
@@ -185,6 +196,13 @@ def run_benchmark():
                 success_count += 1
                 total_path_len += len(path) - 1 # Không tính node bắt đầu
                 
+            # Chỉ hiển thị animation ở lần chạy cuối cùng để tiết kiệm thời gian
+            if i == num_runs - 1:
+                visited_log = agent.get_visited_log() if hasattr(agent, 'get_visited_log') else []
+                success = bool(path and len(path) > 0)
+                # Tự động đóng sau khi hoàn thành
+                visualizer.animate_search(initial_state, visited_log, path, name, success, clock, auto_close=True)
+
         # Tính trung bình
         avg_time = total_time / num_runs
         avg_nodes = total_nodes / num_runs
@@ -198,6 +216,8 @@ def run_benchmark():
             "Avg Nodes Expanded": round(avg_nodes, 0),
             "Avg Path Length": round(avg_path, 0)
         })
+
+    pygame.quit()
 
     # Lưu kết quả
     df = pd.DataFrame(results)
