@@ -2,24 +2,25 @@ from dataclasses import dataclass
 from typing import Dict, Optional, Tuple, Type
 
 from agents.base_agent import BaseAgent
-from agents.algorithms.a_star_agent import AStarAgent
-from agents.algorithms.and_or_search_graph_agent import AndOrSearchGraphAgent
-from agents.algorithms.backtracking_csp_agent import BacktrackingCSPAgent
-from agents.algorithms.bfs_agent import BFSAgent
-from agents.algorithms.dfs_agent import DFSAgent
-from agents.algorithms.greedy_agent import GreedyAgent
-from agents.algorithms.idastar_agent import IDAStarAgent
-from agents.algorithms.local_beam_search_agent import LocalBeamSearchAgent
-from agents.algorithms.no_observation_agent import NoObservationAgent
-from agents.algorithms.partial_observable_agent import PartialObservableAgent
-from agents.algorithms.simple_hill_climbing_agent import HillClimbingAgent
-from agents.algorithms.simulated_annealing_agent import SimulatedAnnealingAgent
-from agents.algorithms.ucs_agent import UCSAgent
-from agents.algorithms.forward_checking_csp_agent import ForwardCheckingCSPAgent
-from agents.algorithms.ac3_csp_agent import AC3CSPAgent
-from agents.algorithms.minimax_agent import MinimaxAgent
-from agents.algorithms.alpha_beta_agent import AlphaBetaAgent
-from agents.algorithms.expectimax_agent import ExpectimaxAgent
+from agents.algorithms.group_1_2_search.a_star_agent import AStarAgent
+from agents.algorithms.group_4_complex_environments.and_or_search_graph_agent import AndOrSearchGraphAgent
+from agents.algorithms.group_5_csp.backtracking_csp_agent import BacktrackingCSPAgent
+from agents.algorithms.group_1_2_search.bfs_agent import BFSAgent
+from agents.algorithms.group_1_2_search.dfs_agent import DFSAgent
+from agents.algorithms.group_1_2_search.greedy_agent import GreedyAgent
+from agents.algorithms.group_1_2_search.ids_agent import IDSAgent
+from agents.algorithms.group_1_2_search.idastar_agent import IDAStarAgent
+from agents.algorithms.group_3_local_search.local_beam_search_agent import LocalBeamSearchAgent
+from agents.algorithms.group_4_complex_environments.no_observation_agent import NoObservationAgent
+from agents.algorithms.group_4_complex_environments.partial_observable_agent import PartialObservableAgent
+from agents.algorithms.group_3_local_search.simple_hill_climbing_agent import HillClimbingAgent
+from agents.algorithms.group_3_local_search.simulated_annealing_agent import SimulatedAnnealingAgent
+from agents.algorithms.group_1_2_search.ucs_agent import UCSAgent
+from agents.algorithms.group_5_csp.forward_checking_csp_agent import ForwardCheckingCSPAgent
+from agents.algorithms.group_5_csp.ac3_csp_agent import AC3CSPAgent
+from agents.algorithms.group_6_adversarial_search.minimax_agent import MinimaxAgent
+from agents.algorithms.group_6_adversarial_search.alpha_beta_agent import AlphaBetaAgent
+from agents.algorithms.group_6_adversarial_search.expectimax_agent import ExpectimaxAgent
 
 
 class UnknownAlgorithmError(KeyError):
@@ -58,6 +59,8 @@ OFFICIAL_ALGORITHMS: Tuple[AlgorithmSpec, ...] = (
     AlgorithmSpec('Greedy Best-First', 'Informed Search', 2, GreedyAgent,
                   '_greedy', ('Greedy',)),
     AlgorithmSpec('A*', 'Informed Search', 2, AStarAgent, '_astar', ('AStar',)),
+    AlgorithmSpec('IDS', 'Uninformed Search', 1, IDSAgent, '_ids',
+                  ('Iterative Deepening Search',)),
     AlgorithmSpec('IDA*', 'Informed Search', 2, IDAStarAgent, '_ida_star', ('IDAStar',)),
     AlgorithmSpec('Hill Climbing', 'Local Search', 3, HillClimbingAgent, '_shc'),
     AlgorithmSpec('Simulated Annealing', 'Local Search', 3,

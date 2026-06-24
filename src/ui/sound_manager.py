@@ -1,5 +1,6 @@
 import os
 import pygame
+from paths import ASSETS_DIR, PROJECT_ROOT
 
 class SoundManager:
     """
@@ -25,8 +26,8 @@ class SoundManager:
         self._initialized = True
         
         # Lấy đường dẫn gốc của project để load file âm thanh chính xác bất kể chạy file test từ đâu
-        self.project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        self.sounds_dir = os.path.join(self.project_root, "Assets", "sounds")
+        self.project_root = str(PROJECT_ROOT)
+        self.sounds_dir = str(ASSETS_DIR / "sounds")
 
         # Khởi tạo pygame mixer
         try:
@@ -43,7 +44,7 @@ class SoundManager:
         if os.path.isabs(relative_path):
             return relative_path
         
-        # Tìm trong Assets/sounds trước
+        # Tim trong assets/sounds truoc
         path_in_sounds = os.path.join(self.sounds_dir, relative_path)
         if os.path.exists(path_in_sounds):
             return path_in_sounds

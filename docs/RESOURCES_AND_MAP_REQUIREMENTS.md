@@ -26,7 +26,7 @@ Mọi file `level_*.json` (từ 1 đến 6) đều phải có chung format cơ b
 
 ## 2. YÊU CẦU VỀ HÌNH ẢNH (ASSETS & SPRITES)
 
-Tất cả ảnh tĩnh/sprite đặt trong `Assets/`. Hệ thống Engine sử dụng Pygame sẽ tự động scale kích thước cho phù hợp với Grid, tuy nhiên hãy duy trì chuẩn Pixel Art.
+Tất cả ảnh tĩnh/sprite đặt trong `assets/`. Hệ thống Engine sử dụng Pygame sẽ tự động scale kích thước cho phù hợp với Grid, tuy nhiên hãy duy trì chuẩn Pixel Art.
 
 ### 2.1. Ảnh Nền & Menu (Backgrounds)
 *Bắt buộc phải scale lên độ phân giải chuẩn của cửa sổ (ví dụ: `800x600` px) bằng thuật toán Nearest Neighbor để giữ độ sắc nét của Pixel Art.*
@@ -36,8 +36,8 @@ Tất cả ảnh tĩnh/sprite đặt trong `Assets/`. Hệ thống Engine sử d
 
 ### 2.2. Sprites & Entities
 Bao gồm các file ảnh động (hoặc tĩnh) nằm trong thư mục con tương ứng, có nền trong suốt (`.png`):
-*   `Assets/Jerry/`: Chứa các trạng thái (Standing, Running, Hurt, Stunned). Cần thêm sprite Jerry đang JUMP cho Level 4.
-*   `Assets/Tom/`, `Assets/Spike/`, `Assets/Vacuum/`: Các sprite tương tự. Có thể thêm ảnh Boss bốc khói/hư hỏng.
+*   `assets/characters/jerry/`: Chứa các trạng thái (Standing, Running, Hurt, Stunned). Cần thêm sprite Jerry đang JUMP cho Level 4.
+*   `assets/characters/tom/`, `assets/characters/spike/`, `assets/characters/vacuum/`: Các sprite tương tự. Có thể thêm ảnh Boss bốc khói/hư hỏng.
 *   **Quy chuẩn đặt tên:** `[TênNhânVật]_[TrạngThái]_[KhungHình].png` (VD: `Jerry_Jump_1.png`).
 
 ### 2.3. Lớp Phủ Hệ Thống (UI Overlays)
@@ -48,7 +48,7 @@ Bao gồm các file ảnh động (hoặc tĩnh) nằm trong thư mục con tư�
 
 ## 3. YÊU CẦU VỀ ÂM THANH (SOUNDS & BGM)
 
-Tất cả âm thanh đặt trong `Assets/sounds/`.
+Tất cả âm thanh đặt trong `assets/sounds/`.
 *Lưu ý: Hiệu ứng ngắn (SFX) bắt buộc dùng định dạng `.wav` để tránh delay. Nhạc nền (BGM) dùng `.mp3` hoặc `.ogg` để giảm dung lượng.*
 
 ### 3.1. Hiệu ứng (SFX) - Định dạng `.wav`

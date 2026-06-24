@@ -1,6 +1,7 @@
 import json
 from numbers import Real
 from pathlib import Path
+from paths import MAP_LEVELS_DIR
 
 
 class MapValidationError(ValueError):
@@ -243,7 +244,7 @@ if __name__ == "__main__":
     import os
     
     # Giả sử chạy từ thư mục root của dự án
-    map_path = os.path.join(os.path.dirname(__file__), "../../maps", "level_1.json")
+    map_path = MAP_LEVELS_DIR / "level_1.json"
     if os.path.exists(map_path):
         game_map = GameMap(map_path)
         print(f"Loaded Map: {game_map.info['name']} ({game_map.width}x{game_map.height})")

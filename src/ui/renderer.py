@@ -2,6 +2,7 @@ import pygame
 import os
 import glob
 from core.game_state import GameState
+from paths import ASSETS_DIR
 
 # Định nghĩa các màu sắc cơ bản sử dụng bảng mã màu RGB (Red, Green, Blue)
 COLORS = {
@@ -54,12 +55,11 @@ class Renderer:
                              os.urandom(1)[0] % 60 + 20)
 
         # Xác định đường dẫn Assets
-        self.project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        self.assets_dir = os.path.join(self.project_root, "Assets")
+        self.assets_dir = str(ASSETS_DIR)
 
         # Tải background mặc định
         self.grass_img = None
-        grass_path = os.path.join(self.assets_dir, "GrassField.png")
+        grass_path = os.path.join(self.assets_dir, "tiles", "GrassField.png")
         if os.path.exists(grass_path):
             try:
                 self.grass_img = pygame.image.load(grass_path).convert()
@@ -74,7 +74,7 @@ class Renderer:
 
         # Tải sprites Jerry
         self.jerry_sprites = []
-        jerry_standing_dir = os.path.join(self.assets_dir, "Jerry", "Standing")
+        jerry_standing_dir = os.path.join(self.assets_dir, "characters", "jerry", "Standing")
         if os.path.exists(jerry_standing_dir):
             jerry_files = sorted(glob.glob(os.path.join(jerry_standing_dir, "*.png")))
             for f in jerry_files:
@@ -87,7 +87,7 @@ class Renderer:
 
         # Tải sprites Tom
         self.tom_sprites = []
-        tom_standing_dir = os.path.join(self.assets_dir, "Tom", "Standing")
+        tom_standing_dir = os.path.join(self.assets_dir, "characters", "tom", "Standing")
         if os.path.exists(tom_standing_dir):
             tom_files = sorted(glob.glob(os.path.join(tom_standing_dir, "*.png")))
             for f in tom_files:
@@ -100,7 +100,7 @@ class Renderer:
 
         # Tải sprites Spike
         self.spike_sprites = []
-        spike_standing_dir = os.path.join(self.assets_dir, "Spike", "Standing")
+        spike_standing_dir = os.path.join(self.assets_dir, "characters", "spike", "Standing")
         if os.path.exists(spike_standing_dir):
             spike_files = sorted(glob.glob(os.path.join(spike_standing_dir, "*.png")))
             for f in spike_files:

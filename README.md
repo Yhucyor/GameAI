@@ -31,42 +31,46 @@ Dự án này mô phỏng môi trường lưới (Grid World) kích thước $N 
 
 ```text
 GameAI/
-├── Assets/                        # Hình ảnh, âm thanh và các tài nguyên tĩnh khác
-├── Char/                          # Các tài nguyên đồ họa (characters)
-├── docs/                          # Tài liệu dự án
-│   ├── MAP_DESIGN_REQUIREMENTS.md # Yêu cầu thiết kế bản đồ
-│   ├── PEAS.md                    # Phân tích tác tử thông minh PEAS (Performance, Environment, Actuators, Sensors)
-│   ├── SOUND_RESOURCES.md         # Nguồn tài nguyên âm thanh
-│   └── TomJerry_AI_Escape_Tuần_4.pdf
-├── src/
-│   ├── main.py                    # Điểm bắt đầu của trò chơi (Entry point), quản lý state flow
-│   ├── agents/                    # Thư mục chứa các tác tử AI điều khiển Jerry/Tom
-│   │   ├── algorithms/            # Thư mục con chứa các thuật toán tìm kiếm (BFS, DFS, A*, UCS, Hill Climbing, Simulated Annealing, Local Beam Search, v.v.)
-│   │   ├── base_agent.py          # Lớp cơ sở (Base Class) kế thừa cho mọi Agent
-│   │   └── human_agent.py         # Chế độ chơi bằng tay (sử dụng phím mũi tên)
-│   ├── core/                      # Chứa logic cốt lõi của Game (Model & Controllers)
-│   │   ├── action.py              # Định nghĩa các hành động di chuyển (UP, DOWN, LEFT, RIGHT, STAY)
-│   │   ├── ai_evaluator.py        # Đánh giá hiệu suất của thuật toán AI
-│   │   ├── app_controller.py      # Điều phối ứng dụng (App Controller)
-│   │   ├── game_engine.py         # Bộ điều phối vòng lặp game, tương tác giữa Agent và State
-│   │   └── game_state.py          # Trạng thái tĩnh của game (Vị trí nhân vật, tường, điểm số, chi phí)
-│   ├── maps/                      # Cấu hình bản đồ trò chơi
-│   │   ├── level_1.json           # Tập tin cấu hình bản đồ màn chơi số 1
-│   │   ├── level_2.json           # Tập tin cấu hình bản đồ màn chơi số 2
-│   │   ├── level_3.json           # Tập tin cấu hình bản đồ màn chơi số 3
-│   │   └── map_loader.py          # Module đọc và tải bản đồ từ tập tin
-│   └── ui/                        # Quản lý giao diện và trực quan hóa (View)
-│       ├── menu_renderer.py       # Render giao diện Menu chính
-│       ├── renderer.py            # Công cụ vẽ đồ họa Pygame (vẽ lưới, tường, nhân vật)
-│       ├── sound_manager.py       # Quản lý âm thanh và nhạc nền
-│       └── visualizer.py          # Điều phối hiệu ứng loang màu thuật toán tìm kiếm từng bước
-├── tests/                         # Thư mục chứa các Unit tests
-│   ├── test_a_star.py
-│   ├── test_bfs.py
-│   └── ...                        # Các file test cho các thuật toán, UI, Game Engine, Map Loader
-├── .gitignore                     # Các tệp tin Git cần bỏ qua (venv, __pycache__, ...)
-├── requirements.txt               # Danh sách các thư viện Python cần cài đặt
-└── README.md                      # Tài liệu hướng dẫn sử dụng này
+|-- assets/                         # Runtime assets: sprites, UI art, sounds, tiles
+|   |-- characters/                  # tom, jerry, spike sprites
+|   |-- items/                       # cheese, sofa, rug, cabinet, hole
+|   |-- previews/                    # map preview images
+|   |-- sounds/                      # sound effects and music
+|   |-- tiles/                       # terrain/tile sprites
+|   `-- ui/                          # menu backgrounds and launcher images
+|-- docs/                            # Project documentation and references
+|-- scripts/                         # Utility scripts
+|-- src/
+|   |-- main.py                      # Game entry point
+|   |-- paths.py                     # Shared project paths
+|   |-- agents/
+|   |   |-- algorithms/
+|   |   |   |-- group_1_2_search/
+|   |   |   |-- group_3_local_search/
+|   |   |   |-- group_4_complex_environments/
+|   |   |   |-- group_5_csp/
+|   |   |   `-- group_6_adversarial_search/
+|   |   |-- base_agent.py
+|   |   |-- registry.py
+|   |   `-- search_result.py
+|   |-- core/                        # Game engine, state, actions, controller
+|   |-- entities/
+|   |   |-- characters/              # Character domain classes
+|   |   `-- items/                   # Item/obstacle domain classes
+|   |-- maps/
+|   |   |-- map_loader.py
+|   |   `-- levels/                  # level_1.json ... level_6.json
+|   `-- ui/                          # Renderer, menu, sound, visualizer
+|-- tests/
+|   |-- unit/
+|   |   |-- agents/
+|   |   `-- core/
+|   |-- integration/
+|   `-- legacy/                      # Old tests kept for reference, excluded by pytest
+|-- pytest.ini
+|-- requirements.txt
+|-- requirements-dev.txt
+`-- README.md
 ```
 
 ---
@@ -178,8 +182,8 @@ costs: dict = field(default=None, compare=False, hash=False)
 ```
 
 ### 2. Định dạng tên tệp bản đồ
-Tệp cấu hình bản đồ hiện tại nằm trong thư mục `src/maps/` có tên là `level_1.json.py`.
-*   Nếu đây là một tệp cấu hình dạng **JSON**, đuôi tệp nên đổi thành `level_1.json`.
+Tệp cấu hình bản đồ hiện tại nằm trong thư mục `src/maps/levels/` có tên dạng `level_1.json`.
+*   Các file level dùng định dạng **JSON** và được đặt trong `src/maps/levels/`.
 *   Nếu đây là tệp mã nguồn Python định nghĩa bản đồ bằng code, nên đổi tên thành `level_1.py`. Tránh đặt tên có dạng kép `.json.py` gây nhầm lẫn khi nạp bản đồ trong `map_loader.py`.
 
 ### 3. Khởi chạy và Imports

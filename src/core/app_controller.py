@@ -10,8 +10,8 @@ from ui.renderer import Renderer
 from ui.sound_manager import SoundManager
 from core.ai_evaluator import AIEvaluator
 from core.action import Action
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-MAPS_DIR = os.path.join(os.path.dirname(BASE_DIR), "maps")
+from paths import ASSETS_DIR, MAP_LEVELS_DIR, PROJECT_ROOT
+MAPS_DIR = str(MAP_LEVELS_DIR)
 from ui.menu_renderer import MenuRenderer
 
 COLORS = {
@@ -73,8 +73,8 @@ class AppController:
         self.engine = None
         self.renderer = None
 
-        self.project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        self.assets_dir = os.path.join(self.project_root, "Assets")
+        self.project_root = str(PROJECT_ROOT)
+        self.assets_dir = str(ASSETS_DIR)
         self.menu_renderer = MenuRenderer(self.screen, self.width, self.height, self.assets_dir)
         
         # Phát nhạc nền menu

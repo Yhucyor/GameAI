@@ -25,7 +25,7 @@ class MenuRenderer:
     def _load_assets(self):
         # Tạo fallback background (Lợp cỏ GrassField)
         self.fallback_bg = pygame.Surface((self.width, self.height))
-        grass_path = os.path.join(self.assets_dir, "GrassField.png")
+        grass_path = os.path.join(self.assets_dir, "tiles", "GrassField.png")
         if os.path.exists(grass_path):
             grass_tile = pygame.image.load(grass_path).convert()
             grass_tile = pygame.transform.scale(grass_tile, (80, 80))
@@ -41,14 +41,14 @@ class MenuRenderer:
             self.fallback_bg.fill((20, 30, 25))
 
         # 1. Main Menu BG
-        main_bg_path = os.path.join(self.assets_dir, "main_menu_bg.png")
+        main_bg_path = os.path.join(self.assets_dir, "ui", "main_menu_bg.png")
         if os.path.exists(main_bg_path):
             self.bg_main_menu = pygame.transform.scale(pygame.image.load(main_bg_path).convert(), (self.width, self.height))
         else:
             self.bg_main_menu = self.fallback_bg
 
         # 2. Map Select BG
-        map_bg_path = os.path.join(self.assets_dir, "map_select_bg.png")
+        map_bg_path = os.path.join(self.assets_dir, "ui", "map_select_bg.png")
         if os.path.exists(map_bg_path):
             self.bg_map_select = pygame.transform.scale(pygame.image.load(map_bg_path).convert(), (self.width, self.height))
         else:
@@ -56,7 +56,7 @@ class MenuRenderer:
 
         # 3. Map Previews
         for i in range(1, 7):
-            preview_path = os.path.join(self.assets_dir, f"map_preview_{i}.png")
+            preview_path = os.path.join(self.assets_dir, "previews", f"map_preview_{i}.png")
             if os.path.exists(preview_path):
                 self.map_previews[i] = pygame.image.load(preview_path).convert()
             else:
@@ -65,7 +65,7 @@ class MenuRenderer:
         # 4. Tai sprite Tom & Jerry cho animation menu
         import glob
         self.tom_run_sprites = []
-        tom_east_dir = os.path.join(self.assets_dir, "Tom", "Running")
+        tom_east_dir = os.path.join(self.assets_dir, "characters", "tom", "Running")
         if os.path.exists(tom_east_dir):
             east_files = sorted(glob.glob(os.path.join(tom_east_dir, "Tom_Running_East_*.png")))
             if not east_files:
@@ -78,7 +78,7 @@ class MenuRenderer:
                 except Exception: continue
         
         self.jerry_run_sprites = []
-        jerry_run_dir = os.path.join(self.assets_dir, "Jerry", "Running")
+        jerry_run_dir = os.path.join(self.assets_dir, "characters", "jerry", "Running")
         if os.path.exists(jerry_run_dir):
             jerry_files = sorted(glob.glob(os.path.join(jerry_run_dir, "*.png")))
             for f in jerry_files:
