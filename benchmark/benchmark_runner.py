@@ -22,7 +22,7 @@ from agents.algorithms.dfs_agent import DFSAgent
 from agents.algorithms.ucs_agent import UCSAgent
 from agents.algorithms.a_star_agent import AStarAgent
 from agents.algorithms.greedy_agent import GreedyAgent
-from agents.algorithms.ids_agent import IDSAgent
+from tests.ids_agent import IDSAgent
 from agents.algorithms.idastar_agent import IDAStarAgent
 from agents.algorithms.simple_hill_climbing_agent import HillClimbingAgent
 from agents.algorithms.simulated_annealing_agent import SimulatedAnnealingAgent
