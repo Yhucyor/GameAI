@@ -89,7 +89,7 @@ class AIEvaluator:
             
             # Kiểm tra va chạm boss
             for (eid, etype, epos, ehp) in current_state.enemies:
-                if etype in ['vacuum_boss', 'enemy_adversarial'] and epos == current_state.jerry_pos:
+                if etype in ['vacuum_boss', 'enemy_adversarial', 'tom'] and epos == current_state.jerry_pos:
                     return path  # Bị bắt
         
         return path

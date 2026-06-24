@@ -1,20 +1,19 @@
-Algorithm,Success Rate (%),Avg Time (ms),Avg Nodes Expanded,Avg Path Length
-BFS,100.0,0.23,145.0,13.0
-DFS,100.0,2.74,83.0,69.0
-UCS,100.0,0.6,145.0,13.0
-A*,100.0,0.9,98.0,13.0
-Greedy,100.0,0.2,16.0,15.0
-IDS,100.0,7.5,1885.0,13.0
-IDA*,100.0,21.38,7020.0,13.0
-Hill Climbing,100.0,0.1,11.0,10.0
-Simulated Annealing,100.0,0.72,51.0,50.0
-Local Beam Search,100.0,0.61,79.0,13.0
-AND-OR Search,100.0,1.05,145.0,13.0
-Backtracking CSP,100.0,1.05,14.0,13.0
-Forward Checking CSP,100.0,1.23,14.0,13.0
-AC-3 CSP,100.0,246.17,14.0,13.0
-Minimax,100.0,140.27,12.0,50.0
-Alpha-Beta Pruning,100.0,38.27,12.0,50.0
-Expectimax,100.0,113.34,8.0,50.0
-Partial Observable,100.0,1.02,0.0,8.0
-No Observation,100.0,5.15,26.0,0.0
+Algorithm,Group,Success Rate (%),Avg Time (ms),Avg Nodes Expanded,Avg Path Length,Avg Path Cost
+BFS,Uninformed Search,100.0,0.21,145.0,13.0,13.0
+DFS,Uninformed Search,100.0,0.14,83.0,69.0,68.5
+UCS,Uninformed Search,100.0,0.33,145.0,13.0,13.0
+Greedy Best-First,Informed Search,100.0,0.04,16.0,15.0,15.0
+A*,Informed Search,100.0,0.37,98.0,13.0,13.0
+IDA*,Informed Search,100.0,19.47,7020.0,13.0,13.0
+Hill Climbing,Local Search,0.0,0.02,11.0,0.0,0.0
+Simulated Annealing,Local Search,20.0,0.21,51.0,49.0,49.0
+Local Beam Search,Local Search,100.0,0.19,113.0,14.0,13.8
+Partial Observation,Complex Environments,100.0,0.79,273.0,15.0,19.0
+No Observation,Complex Environments,0.0,2.23,26.0,0.0,0.0
+AND-OR Search,Complex Environments,100.0,0.25,145.0,13.0,13.0
+Backtracking,CSP,100.0,0.29,14.0,13.0,17.0
+Forward Checking,CSP,100.0,0.28,14.0,13.0,17.0
+AC-3,CSP,100.0,254.66,14.0,13.0,17.0
+Minimax,Adversarial Search,0.0,72.57,12.0,0.0,0.0
+Alpha-Beta,Adversarial Search,0.0,17.69,12.0,0.0,0.0
+Expectimax,Adversarial Search,0.0,63.12,8.0,0.0,0.0
