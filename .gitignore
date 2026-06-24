@@ -2,6 +2,7 @@
 .antigravitycli
 .idea
 __pycache__/
+.pytest_cache/
 *.py[cod]
 *$py.class
 ./docs/tom_and_jerry_project_plan.docx
