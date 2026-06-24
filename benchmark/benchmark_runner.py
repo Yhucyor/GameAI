@@ -17,10 +17,10 @@ from core.ai_evaluator import AIEvaluator
 from agents.registry import OFFICIAL_ALGORITHMS
 
 def run_benchmark(headless=False):
-    # CHỌN MAP 6: Chứa nhiều độ phức tạp (bẫy, không gian rộng, có Boss đối kháng)
-    map_path = os.path.join(os.path.dirname(__file__), '..', 'src', 'maps', 'level_6.json')
+    # CHỌN MAP 1: Như user yêu cầu
+    map_path = os.path.join(os.path.dirname(__file__), '..', 'src', 'maps', 'level_1.json')
     
-    print("Bắt đầu Benchmark tự động trên Map Level 6 (Nhà Kho)...")
+    print("Bắt đầu Benchmark tự động trên Map Level 1 (Nhà Bếp)...")
     if headless:
         print("Chế độ: HEADLESS (Không hiện UI)")
     else:
@@ -37,10 +37,10 @@ def run_benchmark(headless=False):
         pygame.init()
         pygame.font.init()
         pygame.display.set_caption("Visual Benchmark Runner")
-        # Initialize renderer with Level 6
+        # Initialize renderer with Level 1
         engine = GameEngine(map_path)
         renderer = Renderer(cell_size=40, grid_size=engine.state.grid_size)
-        renderer.load_level_assets(6)
+        renderer.load_level_assets(1)
         visualizer = Visualizer(renderer)
         clock = pygame.time.Clock()
 

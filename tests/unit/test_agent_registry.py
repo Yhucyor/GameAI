@@ -20,10 +20,8 @@ def test_registry_contains_six_groups_of_three_algorithms():
 def test_current_availability_is_explicit():
     available = [spec for spec in OFFICIAL_ALGORITHMS if spec.available]
     unavailable = [spec for spec in OFFICIAL_ALGORITHMS if not spec.available]
-    assert len(available) == 13
-    assert {spec.name for spec in unavailable} == {
-        'Forward Checking', 'AC-3', 'Minimax', 'Alpha-Beta', 'Expectimax'
-    }
+    assert len(available) == 18
+    assert len(unavailable) == 0
 
 
 def test_aliases_resolve_to_canonical_specs():
@@ -35,5 +33,8 @@ def test_aliases_resolve_to_canonical_specs():
 def test_unknown_and_unavailable_algorithms_have_distinct_errors():
     with pytest.raises(UnknownAlgorithmError):
         get_algorithm('not-an-algorithm')
+    
+    from agents.registry import AlgorithmSpec
+    dummy_spec = AlgorithmSpec('Dummy', 'DummyGroup', 1, None)
     with pytest.raises(AlgorithmUnavailableError, match='chưa được cài đặt'):
-        get_algorithm('Minimax').create_agent()
+        dummy_spec.create_agent()

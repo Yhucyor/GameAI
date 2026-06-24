@@ -15,11 +15,15 @@ def test_evaluator_returns_normalized_success_result():
     assert result.path_cost > 0
 
 
-def test_unavailable_algorithm_returns_explicit_failure():
+def test_unavailable_algorithm_returns_explicit_failure(monkeypatch):
+    from agents.registry import AlgorithmSpec, _BY_NAME
+    dummy_spec = AlgorithmSpec('FakeAlgo', 'FakeGroup', 1, None)
+    monkeypatch.setitem(_BY_NAME, 'fakealgo', dummy_spec)
+    
     engine = GameEngine('src/maps/level_6.json')
-    result = AIEvaluator.run('Minimax', engine.state, engine)
+    result = AIEvaluator.run('FakeAlgo', engine.state, engine)
 
-    assert result.algorithm == 'Minimax'
+    assert result.algorithm == 'FakeAlgo'
     assert not result.success
     assert result.error and 'chưa được cài đặt' in result.error
 
