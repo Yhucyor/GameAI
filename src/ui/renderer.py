@@ -60,9 +60,9 @@ class Renderer:
         self.font_thought = pygame.font.SysFont("Courier New", 16, bold=True)
         
         # Fonts cho Left Panel
-        self.font_panel_title = pygame.font.SysFont("Courier New", 16, bold=True)
-        self.font_panel_text = pygame.font.SysFont("Courier New", 12, bold=False)
-        self.font_panel_small = pygame.font.SysFont("Courier New", 10, bold=False)
+        self.font_panel_title = pygame.font.SysFont("Courier New", 20, bold=True)
+        self.font_panel_text = pygame.font.SysFont("Courier New", 15, bold=False)
+        self.font_panel_small = pygame.font.SysFont("Courier New", 12, bold=False)
         
         # Level descriptions
         self.level_descriptions = {
@@ -84,6 +84,11 @@ class Renderer:
             'time_taken': 0.0,
             'success': False
         }
+        
+        # Algorithm selection UI
+        self.available_algos = []  # Danh sách thuật toán khả dụng cho level hiện tại
+        self.algo_button_rects = {}  # Map: algo_name -> pygame.Rect
+        self.hovered_algo = None  # Thuật toán đang hover
 
         # Sương mù (Fog effect)
         self.fog_surf = pygame.Surface((self.window_width * 2, self.window_height), pygame.SRCALPHA)
@@ -635,17 +640,18 @@ class Renderer:
         
         y_offset = 10
         padding_x = 10
+        mouse_pos = pygame.mouse.get_pos()
         
         # ===== PHẦN 1: THÔNG TIN GAME =====
         section_title = self.font_panel_title.render("THONG TIN GAME", True, (0, 229, 255))
         self.screen.blit(section_title, (padding_x, y_offset))
-        y_offset += 25
+        y_offset += 30
         
         # Tên màn
         level_name = self.LEVEL_NAMES.get(self.current_level_id, f"Level {self.current_level_id}")
         level_text = self.font_panel_text.render(f"Man: {level_name}", True, (200, 200, 210))
         self.screen.blit(level_text, (padding_x + 5, y_offset))
-        y_offset += 20
+        y_offset += 24
         
         # Mô tả màn
         desc = self.level_descriptions.get(self.current_level_id, "")
@@ -653,38 +659,87 @@ class Renderer:
         for line in desc_lines:
             desc_surf = self.font_panel_small.render(line, True, (150, 150, 160))
             self.screen.blit(desc_surf, (padding_x + 5, y_offset))
-            y_offset += 12
+            y_offset += 16
         
-        y_offset += 10
-        pygame.draw.line(self.screen, (60, 60, 70), (padding_x, y_offset), (panel_width - padding_x, y_offset), 1)
         y_offset += 15
+        pygame.draw.line(self.screen, (60, 60, 70), (padding_x, y_offset), (panel_width - padding_x, y_offset), 1)
+        y_offset += 18
         
         # ===== PHẦN 2: BẢNG ĐIỀU KHIỂN AI =====
         ai_title = self.font_panel_title.render("DIEU KHIEN AI", True, (255, 193, 7))
         self.screen.blit(ai_title, (padding_x, y_offset))
-        y_offset += 25
+        y_offset += 28
         
-        # Thuật toán hiện tại
-        algo_text = self.font_panel_text.render(f"Thuat toan:", True, (200, 200, 210))
-        self.screen.blit(algo_text, (padding_x + 5, y_offset))
-        y_offset += 18
-        
-        algo_name = self.font_panel_text.render(f"> {self.selected_algorithm}", True, (100, 255, 100))
-        self.screen.blit(algo_name, (padding_x + 10, y_offset))
+        # Label thuật toán + hướng dẫn
+        algo_label = self.font_panel_small.render("Chon thuat toan (F1 de doi):", True, (180, 180, 190))
+        self.screen.blit(algo_label, (padding_x + 5, y_offset))
         y_offset += 20
+        
+        # Vẽ nút bấm thuật toán interactive
+        self.algo_button_rects = {}
+        btn_width = panel_width - padding_x * 2 - 10
+        btn_height = 28
+        btn_spacing = 6
+        
+        for algo_name in self.available_algos:
+            btn_rect = pygame.Rect(padding_x + 5, y_offset, btn_width, btn_height)
+            self.algo_button_rects[algo_name] = btn_rect
+            
+            is_selected = (algo_name == self.selected_algorithm)
+            is_hovered = btn_rect.collidepoint(mouse_pos)
+            
+            # Màu nền nút
+            if is_selected:
+                bg_color = (0, 60, 80)  # Cyan tối cho nút active
+                border_color = (0, 229, 255)  # Cyan neon viền
+                text_color = (0, 229, 255)  # Cyan neon text
+                # Glow effect cho nút active
+                glow_surf = pygame.Surface((btn_width + 4, btn_height + 4), pygame.SRCALPHA)
+                glow_surf.fill((0, 229, 255, 25))
+                self.screen.blit(glow_surf, (btn_rect.x - 2, btn_rect.y - 2))
+            elif is_hovered:
+                bg_color = (50, 30, 60)  # Tím nhạt khi hover
+                border_color = (255, 64, 129)  # Hồng neon viền
+                text_color = (255, 64, 129)  # Hồng neon text
+            else:
+                bg_color = (30, 28, 42)  # Tối mờ
+                border_color = (60, 58, 75)  # Viền mờ
+                text_color = (170, 170, 180)  # Text mờ
+            
+            # Vẽ nền nút
+            pygame.draw.rect(self.screen, bg_color, btn_rect, border_radius=4)
+            # Vẽ viền nút
+            pygame.draw.rect(self.screen, border_color, btn_rect, 1, border_radius=4)
+            
+            # Icon chỉ báo thuật toán đang chọn
+            if is_selected:
+                indicator = self.font_panel_text.render(">", True, text_color)
+                self.screen.blit(indicator, (btn_rect.x + 6, btn_rect.y + 4))
+                algo_text_surf = self.font_panel_text.render(algo_name, True, text_color)
+                self.screen.blit(algo_text_surf, (btn_rect.x + 20, btn_rect.y + 4))
+            else:
+                algo_text_surf = self.font_panel_text.render(algo_name, True, text_color)
+                self.screen.blit(algo_text_surf, (btn_rect.x + 10, btn_rect.y + 4))
+            
+            y_offset += btn_height + btn_spacing
+        
+        y_offset += 8
         
         # Hiển thị trạng thái AUTO nếu đang bật
         if self.auto_mode_status:
+            auto_surf = pygame.Surface((btn_width, 20), pygame.SRCALPHA)
+            auto_surf.fill((255, 215, 0, 30))
+            self.screen.blit(auto_surf, (padding_x + 5, y_offset))
             auto_text = self.font_panel_small.render(self.auto_mode_status, True, (255, 215, 0))
-            self.screen.blit(auto_text, (padding_x + 10, y_offset))
-            y_offset += 15
+            self.screen.blit(auto_text, (padding_x + 10, y_offset + 3))
+            y_offset += 22
         
         # Thống kê AI (nếu có)
         if self.ai_stats['success'] or self.ai_stats['nodes_visited'] > 0:
-            y_offset += 5
+            y_offset += 3
             stats_title = self.font_panel_small.render("Thong ke:", True, (180, 180, 190))
             self.screen.blit(stats_title, (padding_x + 5, y_offset))
-            y_offset += 15
+            y_offset += 14
             
             # Số nút đã duyệt
             nodes_text = self.font_panel_small.render(f"Nut duyet: {self.ai_stats['nodes_visited']}", True, (150, 150, 160))
@@ -709,37 +764,72 @@ class Renderer:
             self.screen.blit(result_text, (padding_x + 10, y_offset))
             y_offset += 15
         
-        y_offset += 10
+        y_offset += 12
         pygame.draw.line(self.screen, (60, 60, 70), (padding_x, y_offset), (panel_width - padding_x, y_offset), 1)
-        y_offset += 15
+        y_offset += 16
         
         # ===== PHẦN 3: HƯỚNG DẪN PHÍM =====
+        # Title với icon "+"
+        plus_icon = self.font_panel_text.render("+", True, (255, 100, 150))
+        self.screen.blit(plus_icon, (padding_x, y_offset))
         guide_title = self.font_panel_title.render("HUONG DAN", True, (255, 100, 150))
-        self.screen.blit(guide_title, (padding_x, y_offset))
-        y_offset += 25
+        self.screen.blit(guide_title, (padding_x + 16, y_offset))
+        y_offset += 24
         
-        # Danh sách phím điều khiển
-        controls = [
-            ("←", "Di chuyen trai"),
-            ("→", "Di chuyen phai"),
-            ("↑", "Di chuyen len"),
-            ("↓", "Di chuyen xuong"),
-            ("F3", "Tim duong AI"),
-            ("F4", "Tu dong di"),
+        # --- Helper: vẽ key cap badge ---
+        def draw_keycap(x, y, text, w=34, h=28):
+            """Vẽ một phím bấm dạng keycap với viền và nền tối."""
+            key_rect = pygame.Rect(x, y, w, h)
+            # Nền tối
+            pygame.draw.rect(self.screen, (40, 38, 50), key_rect, border_radius=5)
+            # Viền sáng nhẹ
+            pygame.draw.rect(self.screen, (80, 78, 95), key_rect, 1, border_radius=5)
+            # Highlight trên cùng (giả 3D)
+            pygame.draw.line(self.screen, (95, 93, 110), 
+                           (x + 4, y + 1), (x + w - 4, y + 1), 1)
+            # Text (dùng font lớn hơn)
+            key_text = self.font_panel_title.render(text, True, (210, 205, 190))
+            text_rect = key_text.get_rect(center=(x + w // 2, y + h // 2))
+            self.screen.blit(key_text, text_rect)
+            return key_rect
+        
+        # --- Arrow keys layout (cross pattern) ---
+        arrow_x = padding_x + 5
+        ks = 34  # key size
+        kh = 28  # key height
+        gap = 3  # gap giữa các phím
+        
+        # Hàng 1: ↑ (giữa)
+        draw_keycap(arrow_x + ks + gap, y_offset, "↑", ks, kh)
+        y_offset += kh + gap
+        
+        # Hàng 2: ← ↓ →
+        draw_keycap(arrow_x, y_offset, "←", ks, kh)
+        draw_keycap(arrow_x + ks + gap, y_offset, "↓", ks, kh)
+        draw_keycap(arrow_x + (ks + gap) * 2, y_offset, "→", ks, kh)
+        
+        # Label "Di chuyển" bên phải arrow keys (căn thẳng hàng với các label bên dưới ở cột x = arrow_x + 115)
+        move_label = self.font_panel_text.render("Di chuyen", True, (150, 150, 160))
+        self.screen.blit(move_label, (arrow_x + 115, y_offset + 6))
+        y_offset += kh + gap + 10
+        
+        # --- Function keys ---
+        fn_controls = [
             ("F1", "Doi thuat toan"),
+            ("F3", "Tan cong AI"),
+            ("F4", "Tu dong di"),
             ("ESC", "Thoat/Menu"),
-            ("R", "Khoi dong lai")
         ]
         
-        for key, desc in controls:
-            # Vẽ key
-            key_surf = self.font_panel_text.render(key, True, (255, 215, 0))
-            self.screen.blit(key_surf, (padding_x + 5, y_offset))
+        for key_label, desc_text in fn_controls:
+            # Đồng bộ chiều rộng nút chức năng (ESC có chiều rộng lớn nhất là 3 chữ cái, chọn 54)
+            key_w = 54
+            draw_keycap(arrow_x + 18, y_offset, key_label, key_w, kh)  # Thụt lề nhẹ để cân đối với cụm arrow keys
             
-            # Vẽ description
-            desc_surf = self.font_panel_small.render(desc, True, (150, 150, 160))
-            self.screen.blit(desc_surf, (padding_x + 40, y_offset + 2))
-            y_offset += 16
+            # Label mô tả thẳng hàng với cột bên phải ở x = arrow_x + 115
+            desc_surf = self.font_panel_text.render(desc_text, True, (150, 150, 160))
+            self.screen.blit(desc_surf, (arrow_x + 115, y_offset + 7))
+            y_offset += ks - 4 + gap + 4
 
     def draw_bottom_panel(self, state: GameState):
         """Vẽ panel dưới cùng hiển thị suy nghĩ của Jerry."""
@@ -823,6 +913,24 @@ class Renderer:
     def set_algorithm(self, algorithm_name: str):
         """Cập nhật thuật toán AI đang chọn."""
         self.selected_algorithm = algorithm_name
+    
+    def set_available_algorithms(self, algos: list):
+        """Cập nhật danh sách thuật toán khả dụng cho level hiện tại."""
+        self.available_algos = list(algos)
+        # Nếu thuật toán hiện tại không có trong danh sách mới, chọn thuật toán đầu
+        if self.selected_algorithm not in self.available_algos and self.available_algos:
+            self.selected_algorithm = self.available_algos[0]
+    
+    def get_clicked_algorithm(self, mouse_pos) -> str:
+        """Kiểm tra xem click có trúng nút thuật toán nào không.
+        
+        Returns:
+            str: Tên thuật toán nếu click trúng, None nếu không.
+        """
+        for algo_name, rect in self.algo_button_rects.items():
+            if rect.collidepoint(mouse_pos):
+                return algo_name
+        return None
     
     def set_auto_mode_status(self, status: str):
         """Cập nhật trạng thái chế độ tự động."""

@@ -87,6 +87,10 @@ class AppController:
         
         self.engine = None
         self.renderer = None
+        
+        # Algorithm selection state (Task 1)
+        self.selected_algo_index = 0
+        self.selected_algo_name = None
 
         self.project_root = str(PROJECT_ROOT)
         self.assets_dir = str(ASSETS_DIR)
@@ -220,7 +224,18 @@ class AppController:
         self.auto_follow_enabled = False
         if self.renderer:
             self.renderer.set_auto_mode_status("")
+        self._update_algorithm_for_level(self.selected_level)
         self.state = "PLAYING_MANUAL"
+    
+    def _update_algorithm_for_level(self, level):
+        """Cập nhật danh sách thuật toán và chọn thuật toán mặc định cho level."""
+        algos = self.level_algos.get(level, [])
+        self.selected_algo_index = 0
+        self.selected_algo_name = algos[0] if algos else None
+        if self.renderer:
+            self.renderer.set_available_algorithms(algos)
+            if self.selected_algo_name:
+                self.renderer.set_algorithm(self.selected_algo_name)
     
     def _show_loading_screen(self, text="Loading", show_level=True):
         """Hiển thị màn hình loading đơn giản với animation dấu chấm"""
@@ -281,8 +296,16 @@ class AppController:
         self.renderer.screen.blit(path_surf, (20, 90))
 
     def _recalculate_ai_path_silently(self):
-        algos = self.level_algos.get(self.selected_level, [])
-        algo_name, path, visited_log, success = AIEvaluator.evaluate(algos, self.engine.state, self.engine)
+        algo_name_to_use = self.selected_algo_name
+        if not algo_name_to_use:
+            algos = self.level_algos.get(self.selected_level, [])
+            algo_name_to_use = algos[0] if algos else None
+        
+        if not algo_name_to_use:
+            return
+        
+        result = AIEvaluator.run(algo_name_to_use, self.engine.state, self.engine)
+        algo_name, path, visited_log, success = result
         if success and path:
             self.ai_path = path
             if getattr(self, 'auto_follow_enabled', False):
@@ -304,8 +327,28 @@ class AppController:
     def _trigger_ai_search_with_anim(self, instant=False):
         if self.engine and (self.engine.state.is_win() or self.engine.state.is_lose()):
             return
-        algos = self.level_algos.get(self.selected_level, [])
-        algo_name, path, visited_log, success = AIEvaluator.evaluate(algos, self.engine.state, self.engine)
+        
+        # Chạy thuật toán được chọn (thay vì chạy hết rồi chọn tốt nhất)
+        algo_name_to_use = self.selected_algo_name
+        if not algo_name_to_use:
+            algos = self.level_algos.get(self.selected_level, [])
+            algo_name_to_use = algos[0] if algos else None
+        
+        if not algo_name_to_use:
+            return
+        
+        result = AIEvaluator.run(algo_name_to_use, self.engine.state, self.engine)
+        algo_name, path, visited_log, success = result
+        
+        # Cập nhật thống kê AI lên renderer
+        if self.renderer:
+            self.renderer.update_ai_stats(
+                nodes_visited=len(visited_log),
+                path_length=len(path) if path else 0,
+                time_taken=result.elapsed_ms / 1000.0,
+                success=success
+            )
+        
         self.ai_path = path if success else None
         self.ai_anim = {
             'active': True,
@@ -466,6 +509,15 @@ class AppController:
                 elif event.type == pygame.KEYDOWN:
                     if event.key == pygame.K_ESCAPE:
                         running = False
+                    elif event.key == pygame.K_F1:
+                        # Cycle qua danh sách thuật toán của level hiện tại
+                        algos = self.level_algos.get(self.selected_level, [])
+                        if algos:
+                            self.selected_algo_index = (self.selected_algo_index + 1) % len(algos)
+                            self.selected_algo_name = algos[self.selected_algo_index]
+                            if self.renderer:
+                                self.renderer.set_algorithm(self.selected_algo_name)
+                            print(f"[F1] Đổi thuật toán: {self.selected_algo_name}")
                     elif event.key == pygame.K_F3:
                         if not self.engine.state.is_win() and not self.engine.state.is_lose():
                             self._trigger_ai_search_with_anim()
@@ -489,6 +541,17 @@ class AppController:
                                 self._trigger_ai_search_with_anim(instant=False)
                             else:
                                 self._trigger_ai_search_with_anim(instant=True)
+                elif event.type == pygame.MOUSEBUTTONDOWN:
+                    if event.button == 1 and self.renderer:
+                        # Kiểm tra click vào nút thuật toán
+                        clicked_algo = self.renderer.get_clicked_algorithm(event.pos)
+                        if clicked_algo:
+                            algos = self.level_algos.get(self.selected_level, [])
+                            if clicked_algo in algos:
+                                self.selected_algo_index = algos.index(clicked_algo)
+                                self.selected_algo_name = clicked_algo
+                                self.renderer.set_algorithm(clicked_algo)
+                                print(f"[Click] Chọn thuật toán: {clicked_algo}")
 
             # Kiểm tra thắng -> chuyển màn
             if self.engine.state.is_win() and transition_timer == 0:
@@ -546,6 +609,8 @@ class AppController:
                         self.auto_follow_enabled = False
                         if self.renderer:
                             self.renderer.set_auto_mode_status("")
+                            self.renderer.reset_ai_stats()
+                        self._update_algorithm_for_level(next_level)
                         message = ""
                         win_sound_played = False
                         transition_timer = 0
@@ -650,6 +715,15 @@ class AppController:
         else:
             self.ai_path = None
             print("[AI] Không tìm thấy đường đi.")
+        
+        # Cập nhật thống kê AI lên renderer
+        if self.renderer:
+            self.renderer.update_ai_stats(
+                nodes_visited=len(visited_log),
+                path_length=len(path) if path else 0,
+                time_taken=0.0,
+                success=success
+            )
 
         from ui.visualizer import Visualizer
         visualizer = Visualizer(self.renderer)
