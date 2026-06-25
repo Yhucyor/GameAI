@@ -41,7 +41,7 @@ class MenuRenderer:
             self.fallback_bg.fill((20, 30, 25))
 
         # 1. Main Menu BG
-        main_bg_path = os.path.join(self.assets_dir, "ui", "main_menu_bg.png")
+        main_bg_path = os.path.join(self.assets_dir, "ui", "map_select_bg.png")
         if os.path.exists(main_bg_path):
             self.bg_main_menu = pygame.transform.scale(pygame.image.load(main_bg_path).convert(), (self.width, self.height))
         else:
@@ -108,68 +108,12 @@ class MenuRenderer:
         self.screen.blit(text_surf, text_surf.get_rect(center=rect.center))
 
     def draw_main_menu(self, mouse_pos, btn_play_rect, btn_map_rect, btn_exit_rect):
-        # Ve background moi (da co Tom va Jerry trong anh)
+        # Ve background moi
         self.screen.blit(self.bg_main_menu, (0, 0))
-        
-        # Animation Tom duoi Jerry bang sprite that
-        import math
-        t = pygame.time.get_ticks()
-        anim_progress = (t % 5000) / 5000.0  # 5 giay 1 vong
-        
-        # Jerry chay truoc (tu trai sang phai)
-        jerry_x = int(300 + (self.width - 200) * anim_progress)
-        jerry_y = int(500 + 8 * math.sin(t / 80.0))
-        
-        if self.jerry_run_sprites:
-            frame = (t // 120) % len(self.jerry_run_sprites)
-            self.screen.blit(self.jerry_run_sprites[frame], (jerry_x, jerry_y))
-        
-        # Tom chay sau Jerry 100px
-        tom_x = jerry_x - 100
-        tom_y = int(490 + 10 * math.sin((t - 200) / 80.0))
-        
-        if self.tom_run_sprites:
-            frame = (t // 100) % len(self.tom_run_sprites)
-            self.screen.blit(self.tom_run_sprites[frame], (tom_x, tom_y))
-        
-        # Bong bong thoai
-        if anim_progress > 0.3 and anim_progress < 0.7:
-            bubble_text = self.font_info.render("Dung lai do!", True, (255, 100, 100))
-            self.screen.blit(bubble_text, (tom_x + 20, tom_y - 25))
-        elif anim_progress >= 0.7:
-            bubble_text = self.font_info.render("He he!", True, (255, 220, 100))
-            self.screen.blit(bubble_text, (jerry_x + 10, jerry_y - 25))
-
-        # Dark overlay cho vung ben trai (noi co text/buttons)
-        overlay = pygame.Surface((350, self.height), pygame.SRCALPHA)
-        overlay.fill((10, 10, 15, 200))
-        self.screen.blit(overlay, (0, 0))
-        
-        # Title
-        title_text = "TOM & JERRY"
-        shadow_surf = self.font_title.render(title_text, False, (10, 20, 15))
-        self.screen.blit(shadow_surf, (54, 84))
-        title_surf = self.font_title.render(title_text, False, (255, 220, 100))
-        self.screen.blit(title_surf, (50, 80))
-        
-        subtitle = "AI ESCAPE"
-        sub_surf = self.font_subtitle.render(subtitle, False, (0, 229, 255))
-        self.screen.blit(sub_surf, (55, 150))
-        
-        # Decorative line
-        pygame.draw.line(self.screen, (0, 229, 255), (50, 190), (300, 190), 2)
-        
-        # Description
-        desc = self.font_small.render("An AI Pathfinding Adventure", False, (180, 180, 200))
-        self.screen.blit(desc, (55, 200))
         
         self.draw_pixel_button(btn_play_rect, "NEW GAME", btn_play_rect.collidepoint(mouse_pos))
         self.draw_pixel_button(btn_map_rect, "CHOOSE MAP", btn_map_rect.collidepoint(mouse_pos))
         self.draw_pixel_button(btn_exit_rect, "EXIT", btn_exit_rect.collidepoint(mouse_pos))
-        
-        # Footer
-        ver = self.font_small.render("v1.0 - AI Project 2026", False, (100, 100, 120))
-        self.screen.blit(ver, (50, self.height - 30))
         
         pygame.display.flip()
 
