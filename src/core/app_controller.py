@@ -40,7 +40,16 @@ class AppController:
     - Lắng nghe các tương tác của người chơi (chuột, phím tắt) và điều hướng.
     - Gọi GameEngine để chạy logic và Renderer để cập nhật hình ảnh.
     """
+    
+    @staticmethod
+    def _center_window():
+        """Đặt cửa sổ ở giữa màn hình"""
+        os.environ['SDL_VIDEO_CENTERED'] = '1'
+    
     def __init__(self):
+        # Center the window on screen before pygame init
+        self._center_window()
+        
         pygame.init()
         pygame.font.init()
         self.width, self.height = 800, 600
@@ -54,6 +63,12 @@ class AppController:
         
         self.state = "MAIN_MENU" 
         self.selected_level = 4
+        
+        # Lưu đường đi tìm được từ AI (để dùng cho F4)
+        self.ai_path = None
+        self.auto_follow_enabled = False
+        self.auto_follow_index = 0
+        self.ai_anim = None
         
         self.level_algos = {
             1: ["BFS", "DFS", "UCS"],
@@ -158,15 +173,158 @@ class AppController:
         if not os.path.exists(map_path):
             print(f"Không tìm thấy file map: {map_path}")
             return
-            
+        
+        # Show initial loading screen
+        start_time = pygame.time.get_ticks()
+        min_loading_time = 1500  # Minimum 1.5 seconds to see animation
+        
+        # Show loading screen and start loading
+        self._show_loading_screen()
+        pygame.time.wait(100)
+        
+        # Load game engine
         self.engine = GameEngine(map_path)
-        self.renderer = Renderer(cell_size=40, grid_size=self.engine.state.grid_size)
+        self._show_loading_screen()
+        pygame.time.wait(100)
+        
+        # Load renderer (với kích thước cố định 800x600)
+        self.renderer = Renderer(grid_size=self.engine.state.grid_size)
+        self._show_loading_screen()
+        pygame.time.wait(100)
+        
+        # Load level assets (this takes time)
         self.renderer.load_level_assets(self.selected_level)
+        self._show_loading_screen()
+        pygame.time.wait(100)
+        
+        # Load tile grid
+        self.renderer.load_tile_grid_from_map(map_path)
+        self._show_loading_screen()
+        pygame.time.wait(100)
+        
+        # Ensure minimum loading time to see animation
+        elapsed = pygame.time.get_ticks() - start_time
+        if elapsed < min_loading_time:
+            remaining = min_loading_time - elapsed
+            # Show animated loading for remaining time
+            end_time = pygame.time.get_ticks() + remaining
+            while pygame.time.get_ticks() < end_time:
+                self._show_loading_screen()
+                pygame.time.wait(50)
         
         # Chuyển nhạc nền sang chase mode
         self.sound_manager.play_music("bgm_chase.mp3", loops=-1, volume=0.25)
         
+        self.ai_path = None
+        self.ai_anim = None
+        self.auto_follow_enabled = False
+        if self.renderer:
+            self.renderer.set_auto_mode_status("")
         self.state = "PLAYING_MANUAL"
+    
+    def _show_loading_screen(self, text="Loading", show_level=True):
+        """Hiển thị màn hình loading đơn giản với animation dấu chấm"""
+        # Fill screen with black
+        self.screen.fill((0, 0, 0))
+        
+        # Get actual screen dimensions
+        screen_width = self.screen.get_width()
+        screen_height = self.screen.get_height()
+        
+        # Font for loading text
+        font = pygame.font.SysFont("Arial", 40, bold=False)
+        
+        # Animated dots: 1 dot -> 2 dots -> 3 dots -> back to 1 (cycle every 400ms)
+        # Formula: time // 400ms gives increasing number, % 3 gives 0,1,2, +1 gives 1,2,3
+        dots_count = ((pygame.time.get_ticks() // 400) % 3) + 1
+        dots = "." * dots_count
+        
+        # Build display text
+        if show_level and hasattr(self, 'selected_level'):
+            display_text = f"Loading Level {self.selected_level}{dots}"
+        else:
+            display_text = f"{text}{dots}"
+        
+        # Render text in WHITE
+        text_surface = font.render(display_text, True, (255, 255, 255))
+        
+        # Calculate center position using actual screen dimensions
+        text_rect = text_surface.get_rect()
+        text_rect.centerx = screen_width // 2
+        text_rect.centery = screen_height // 2
+        
+        # Draw text at center
+        self.screen.blit(text_surface, text_rect)
+        
+        pygame.display.flip()
+        pygame.event.pump()  # Keep window responsive
+
+    def _draw_ai_stats_panel(self, anim):
+        """Vẽ bảng Stats Panel cho AI Animation trực tiếp trên màn hình game."""
+        panel_rect = pygame.Rect(10, 10, 360, 120)
+        panel_surf = pygame.Surface((panel_rect.width, panel_rect.height), pygame.SRCALPHA)
+        panel_surf.fill((20, 18, 32, 210))
+        self.renderer.screen.blit(panel_surf, panel_rect.topleft)
+        pygame.draw.rect(self.renderer.screen, COLORS['title'], panel_rect, 2, border_radius=5)
+
+        algo_surf = self.font_info.render(f"Thuật Toán: {anim['algo_name']}", True, COLORS['title'])
+        status = anim['status']
+        status_color = (100, 255, 100) if status == "FINISHED" else ((255, 64, 129) if status == "STUCK" else (0, 229, 255))
+        status_surf = self.font_info.render(f"Trạng Thái: {status}", True, status_color)
+        nodes_surf = self.font_info.render(f"Ô đã quét: {len(anim['drawn_visited'])} / {len(anim['visited_log'])}", True, COLORS['text'])
+        path_len_str = str(len(anim['path'])) if anim['success'] and anim['path'] else "N/A"
+        path_surf = self.font_info.render(f"Độ dài đường đi: {path_len_str}", True, COLORS['text'])
+        
+        self.renderer.screen.blit(algo_surf, (20, 15))
+        self.renderer.screen.blit(status_surf, (20, 40))
+        self.renderer.screen.blit(nodes_surf, (20, 65))
+        self.renderer.screen.blit(path_surf, (20, 90))
+
+    def _recalculate_ai_path_silently(self):
+        algos = self.level_algos.get(self.selected_level, [])
+        algo_name, path, visited_log, success = AIEvaluator.evaluate(algos, self.engine.state, self.engine)
+        if success and path:
+            self.ai_path = path
+            if getattr(self, 'auto_follow_enabled', False):
+                self.auto_follow_index = 0
+            if getattr(self, 'ai_anim', None) and self.ai_anim['active']:
+                self.ai_anim['path'] = path
+                self.ai_anim['algo_name'] = algo_name
+                self.ai_anim['success'] = success
+        else:
+            self.ai_path = None
+            if getattr(self, 'auto_follow_enabled', False):
+                self.auto_follow_enabled = False
+                if getattr(self, 'renderer', None):
+                    self.renderer.set_auto_mode_status("")
+            if getattr(self, 'ai_anim', None) and self.ai_anim['active']:
+                self.ai_anim['path'] = None
+                self.ai_anim['success'] = False
+
+    def _trigger_ai_search_with_anim(self, instant=False):
+        if self.engine and (self.engine.state.is_win() or self.engine.state.is_lose()):
+            return
+        algos = self.level_algos.get(self.selected_level, [])
+        algo_name, path, visited_log, success = AIEvaluator.evaluate(algos, self.engine.state, self.engine)
+        self.ai_path = path if success else None
+        self.ai_anim = {
+            'active': True,
+            'visited_log': visited_log,
+            'path': path,
+            'success': success,
+            'algo_name': algo_name,
+            'idx': len(visited_log) if instant else 0,
+            'drawn_visited': visited_log.copy() if instant else [],
+            'status': "FINISHED" if instant else "SCANNING",
+            'sound_triggered': False
+        }
+        if success and path:
+            self.auto_follow_index = 0
+        else:
+            if getattr(self, 'auto_follow_enabled', False):
+                self.auto_follow_enabled = False
+                if getattr(self, 'renderer', None):
+                    self.renderer.set_auto_mode_status("")
 
     def run_manual_game_loop(self, clock):
         running = True
@@ -177,20 +335,129 @@ class AppController:
         transition_timer = 0  # Timer cho hiệu ứng chuyển màn
         
         last_auto_scroll_time = pygame.time.get_ticks()
+        last_movement_time = 0  # Track when last movement happened
+        movement_cooldown = 200  # Cooldown between movements (ms)
 
         while running:
             current_time = pygame.time.get_ticks()
             
-            # Auto Tick for Real-time mechanics: Level 3 (Auto Scroll) and Level 4 (Continuous Gravity)
-            if self.selected_level in [3, 4] and self.engine and not self.engine.state.is_win() and not self.engine.state.is_lose() and transition_timer == 0:
-                tick_rate = 800 if self.selected_level == 3 else 150  # Level 4 rơi/di chuyển mượt hơn (150ms)
-                if current_time - last_auto_scroll_time > tick_rate:
-                    tick_action = Action.STAY
-                    self.engine.step(
-                        tick_action,
-                        apply_scroll=(self.selected_level == 3),
-                    )
-                    last_auto_scroll_time = current_time
+            if self.selected_level == 4:
+                movement_cooldown = 150
+            else:
+                movement_cooldown = 200
+
+            # Check for keyboard state continuously to detect when keys are released
+            if not self.engine.state.is_win() and not self.engine.state.is_lose() and transition_timer == 0:
+                action = Action.STAY
+                
+                # Chế độ tự động đi theo đường AI (F4)
+                if getattr(self, 'auto_follow_enabled', False):
+                    # KHÔNG di chuyển nếu đang có hiệu ứng AI chạy (đang quét)
+                    if getattr(self, 'ai_anim', None) and self.ai_anim.get('status') == "SCANNING":
+                        action = Action.STAY
+                    elif getattr(self, 'ai_path', None) and len(self.ai_path) > 0:
+                        if self.auto_follow_index < len(self.ai_path):
+                            target_pos = self.ai_path[self.auto_follow_index]
+                            current_pos = self.engine.state.jerry_pos
+                            
+                            # Cập nhật index nếu đến đích HOẶC nhảy lố (overshoot) do trọng lực ở Map 4
+                            if self.selected_level == 4:
+                                while self.auto_follow_index < len(self.ai_path):
+                                    nt = self.ai_path[self.auto_follow_index]
+                                    if current_pos == nt or (current_pos[1] == nt[1] and current_pos[0] <= nt[0] and (nt[0] - current_pos[0]) <= 3):
+                                        self.auto_follow_index += 1
+                                        if current_pos == nt:
+                                            print(f"[Auto] Đã đến vị trí {current_pos}, chuyển sang index={self.auto_follow_index}")
+                                        else:
+                                            print(f"[Auto] Đã nhảy lố qua {nt}, update index={self.auto_follow_index}")
+                                    else:
+                                        break
+                            else:
+                                if current_pos == target_pos:
+                                    self.auto_follow_index += 1
+                                    print(f"[Auto] Đã đến vị trí {current_pos}, chuyển sang index={self.auto_follow_index}")
+                            
+                            if self.auto_follow_index >= len(self.ai_path):
+                                print("[Auto] Đã hoàn thành bước đi hiện tại!")
+                            else:
+                                target_pos = self.ai_path[self.auto_follow_index]
+                                row_diff = target_pos[0] - current_pos[0]
+                                col_diff = target_pos[1] - current_pos[1]
+                                
+                                if self.selected_level == 4:
+                                    # Trong Map 4, nếu khác cột thì ưu tiên di chuyển ngang (kể cả trên không)
+                                    # Nếu rơi lố (cao hơn target) thì thả trôi (STAY).
+                                    if col_diff < 0:
+                                        action = Action.LEFT
+                                    elif col_diff > 0:
+                                        action = Action.RIGHT
+                                    elif row_diff < 0:
+                                        action = Action.UP
+                                    elif row_diff > 0:
+                                        action = Action.STAY
+                                else:
+                                    # Ưu tiên di chuyển theo hàng trước cho các Map khác
+                                    if row_diff < 0:
+                                        action = Action.UP
+                                    elif row_diff > 0:
+                                        action = Action.DOWN
+                                    elif col_diff < 0:
+                                        action = Action.LEFT
+                                    elif col_diff > 0:
+                                        action = Action.RIGHT
+                                
+                                print(f"[Auto] Di chuyển: current={current_pos}, target={target_pos}, action={action}")
+                    else:
+                        # Đã hết path
+                        self.auto_follow_enabled = False
+                        if self.renderer:
+                            self.renderer.set_auto_mode_status("")
+                        print("[Auto] Đã hoàn thành đường đi!")
+                
+                # Chế độ thủ công (keyboard)
+                elif not self.auto_follow_enabled:
+                    keys = pygame.key.get_pressed()
+                    
+                    # Level 4: Support combined jump + horizontal movement
+                    if self.selected_level == 4:
+                        # Check for jump combinations first (for Level 4 platformer)
+                        if keys[pygame.K_UP] and keys[pygame.K_LEFT]:
+                            action = Action.JUMP_LEFT
+                        elif keys[pygame.K_UP] and keys[pygame.K_RIGHT]:
+                            action = Action.JUMP_RIGHT
+                        elif keys[pygame.K_UP]:
+                            action = Action.JUMP
+                        elif keys[pygame.K_DOWN]:
+                            action = Action.DOWN
+                        elif keys[pygame.K_LEFT]:
+                            action = Action.LEFT
+                        elif keys[pygame.K_RIGHT]:
+                            action = Action.RIGHT
+                    else:
+                        # Other levels: Normal movement (no jump combinations)
+                        if keys[pygame.K_UP]:
+                            action = Action.UP
+                        elif keys[pygame.K_DOWN]:
+                            action = Action.DOWN
+                        elif keys[pygame.K_LEFT]:
+                            action = Action.LEFT
+                        elif keys[pygame.K_RIGHT]:
+                            action = Action.RIGHT
+                
+                # Apply movement with cooldown to prevent too-fast movement
+                if current_time - last_movement_time >= movement_cooldown:
+                    old_pos = self.engine.state.jerry_pos
+                    do_scroll = (self.selected_level == 3 and action != Action.STAY)
+                    self.engine.step(action, apply_scroll=do_scroll)
+                    last_movement_time = current_time
+                    
+                    if action != Action.STAY:
+                        if getattr(self, 'auto_follow_enabled', False):
+                            if self.selected_level == 3:
+                                self._trigger_ai_search_with_anim()
+                        elif getattr(self, 'ai_path', None):
+                            if self.selected_level == 3:
+                                self._trigger_ai_search_with_anim()
 
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
@@ -201,14 +468,27 @@ class AppController:
                         running = False
                     elif event.key == pygame.K_F3:
                         if not self.engine.state.is_win() and not self.engine.state.is_lose():
-                            self.state = "PLAYING_AI"
-                            running = False
-                    
-                    if not self.engine.state.is_win() and not self.engine.state.is_lose() and transition_timer == 0:
-                        action = self.action_for_key(event.key)
-                            
-                        if action != Action.STAY:
-                            self.engine.step(action)
+                            self._trigger_ai_search_with_anim()
+                            if self.ai_path:
+                                print(f"[AI] Đã tìm thấy đường đi với {len(self.ai_path)} bước.")
+                            else:
+                                print("[AI] Không tìm thấy đường đi.")
+                    elif event.key == pygame.K_F4:
+                        # Bật/tắt chế độ tự động đi theo đường AI
+                        if getattr(self, 'auto_follow_enabled', False):
+                            self.auto_follow_enabled = False
+                            if self.renderer:
+                                self.renderer.set_auto_mode_status("")
+                            print("[F4] Tắt chế độ tự động")
+                        else:
+                            self.auto_follow_enabled = True
+                            if self.renderer:
+                                self.renderer.set_auto_mode_status("[AUTO: ON]")
+                            print("[F4] Bật chế độ tự động - đi ngay tới đích")
+                            if self.selected_level == 3:
+                                self._trigger_ai_search_with_anim(instant=False)
+                            else:
+                                self._trigger_ai_search_with_anim(instant=True)
 
             # Kiểm tra thắng -> chuyển màn
             if self.engine.state.is_win() and transition_timer == 0:
@@ -226,10 +506,46 @@ class AppController:
                 if next_level <= 6:
                     next_map = os.path.join(MAPS_DIR, f"level_{next_level}.json")
                     if os.path.exists(next_map):
+                        # Update selected_level first
                         self.selected_level = next_level
+                        
+                        # Show loading with animation
+                        start_time = pygame.time.get_ticks()
+                        min_loading_time = 1500
+                        
+                        self._show_loading_screen()
+                        pygame.time.wait(100)
+                        
                         self.engine = GameEngine(next_map)
-                        self.renderer = Renderer(cell_size=40, grid_size=self.engine.state.grid_size)
+                        self._show_loading_screen()
+                        pygame.time.wait(100)
+                        
+                        self.renderer = Renderer(grid_size=self.engine.state.grid_size)
+                        self._show_loading_screen()
+                        pygame.time.wait(100)
+                        
                         self.renderer.load_level_assets(self.selected_level)
+                        self._show_loading_screen()
+                        pygame.time.wait(100)
+                        
+                        self.renderer.load_tile_grid_from_map(next_map)
+                        self._show_loading_screen()
+                        pygame.time.wait(100)
+                        
+                        # Ensure minimum loading time
+                        elapsed = pygame.time.get_ticks() - start_time
+                        if elapsed < min_loading_time:
+                            remaining = min_loading_time - elapsed
+                            end_time = pygame.time.get_ticks() + remaining
+                            while pygame.time.get_ticks() < end_time:
+                                self._show_loading_screen()
+                                pygame.time.wait(50)
+                        
+                        self.ai_path = None
+                        self.ai_anim = None
+                        self.auto_follow_enabled = False
+                        if self.renderer:
+                            self.renderer.set_auto_mode_status("")
                         message = ""
                         win_sound_played = False
                         transition_timer = 0
@@ -243,20 +559,59 @@ class AppController:
             if self.engine:
                 self.renderer.draw_state(self.engine.state, flip=False)
                 
-                # Vẽ cánh cửa (offset bởi hud_height)
+                # Cập nhật và vẽ animation AI
+                if getattr(self, 'ai_anim', None) and self.ai_anim['active']:
+                    anim = self.ai_anim
+                    if anim['status'] == "SCANNING":
+                        is_local_search = anim.get('algo_name') in ['Hill Climbing', 'Simulated Annealing', 'Local Beam Search']
+                        anim_speed = 0.1 if is_local_search else max(1, len(anim['visited_log']) // 60)
+                        
+                        anim['idx'] += anim_speed
+                        
+                        # Cập nhật số node được vẽ
+                        current_idx = int(anim['idx'])
+                        while len(anim['drawn_visited']) < current_idx and len(anim['drawn_visited']) < len(anim['visited_log']):
+                            anim['drawn_visited'].append(anim['visited_log'][len(anim['drawn_visited'])])
+                            if len(anim['drawn_visited']) % 3 == 0:
+                                self.sound_manager.play_sfx("scan", volume=0.05)
+                        
+                        if current_idx >= len(anim['visited_log']):
+                            anim['status'] = "FINISHED" if anim['success'] else "STUCK"
+                    
+                    # Vẽ visited cells
+                    self.renderer.draw_visited_cells(anim['drawn_visited'], flip=False)
+                    
+                    if anim['status'] in ["FINISHED", "STUCK"]:
+                        if anim['success'] and anim['path']:
+                            self.renderer.draw_path(anim['path'], flip=False)
+                            if not anim['sound_triggered']:
+                                self.sound_manager.play_sfx("success", volume=0.3)
+                                anim['sound_triggered'] = True
+                        else:
+                            if not anim['sound_triggered']:
+                                self.sound_manager.play_sfx("fail", volume=0.3)
+                                anim['sound_triggered'] = True
+                    
+                    self._draw_ai_stats_panel(anim)
+
+                
+                # Vẽ cánh cửa (offset bởi left_panel và hud_height)
                 if hasattr(self.engine, 'door_pos') and self.engine.door_pos is not None:
+                    ox = self.renderer.left_panel_width
                     oy = self.renderer.hud_height
-                    door_rect = pygame.Rect(self.engine.door_pos[1] * self.renderer.cell_size, 
+                    door_rect = pygame.Rect(ox + self.engine.door_pos[1] * self.renderer.cell_size, 
                                             oy + self.engine.door_pos[0] * self.renderer.cell_size, 
                                             self.renderer.cell_size, self.renderer.cell_size)
                     self.renderer.draw_door(door_rect)
                 
                 # Banner thông báo giữa màn hình
                 if message:
+                    ox = self.renderer.left_panel_width
                     grid_w = self.renderer.grid_size * self.renderer.cell_size
+                    grid_mid_x = ox + grid_w // 2
                     grid_mid_y = self.renderer.hud_height + (self.renderer.grid_size * self.renderer.cell_size) // 2
                     txt_surf = self.font_subtitle.render(message, True, msg_color)
-                    rect = txt_surf.get_rect(center=(grid_w // 2, grid_mid_y))
+                    rect = txt_surf.get_rect(center=(grid_mid_x, grid_mid_y))
                     bg_rect = pygame.Rect(rect.left - 15, rect.top - 8, rect.width + 30, rect.height + 16)
                     pygame.draw.rect(self.renderer.screen, (20, 18, 32), bg_rect, border_radius=8)
                     pygame.draw.rect(self.renderer.screen, msg_color, bg_rect, width=2, border_radius=8)
@@ -287,13 +642,19 @@ class AppController:
         
         # Gọi AIEvaluator để chấm điểm và tìm đường đi tốt nhất
         algo_name, path, visited_log, success = AIEvaluator.evaluate(algos, state, self.engine)
+        
+        # Lưu path tìm được để dùng cho F4
+        if success and path:
+            self.ai_path = path
+            print(f"[AI] Đã tìm thấy đường đi với {len(path)} bước. Nhấn F4 để Jerry tự động đi theo.")
+        else:
+            self.ai_path = None
+            print("[AI] Không tìm thấy đường đi.")
 
         from ui.visualizer import Visualizer
         visualizer = Visualizer(self.renderer)
         visualizer.animate_search(state, visited_log, path, algo_name, success, clock)
 
-        self.state = "MAIN_MENU"
-        self.screen = pygame.display.set_mode((self.width, self.height))
-        pygame.display.set_caption("Tom & Jerry: AI Escape - Pixel Art")
-        self.sound_manager.play_music("bgm_menu.mp3", loops=-1, volume=0.3)
+        # Quay về PLAYING_MANUAL để người chơi có thể dùng F4
+        self.state = "PLAYING_MANUAL"
 

@@ -41,6 +41,7 @@ class GameState:
     loss_reason: Optional[str] = None
     fog_cells: FrozenSet[Tuple[int, int]] = frozenset()
     vision_radius: int = 2
+    last_action: Optional['Action'] = None  # Track Jerry's last action for animation
 
     def get_neighbors(self, pos: Tuple[int, int]) -> list:
         """

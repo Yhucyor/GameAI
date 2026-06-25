@@ -4,7 +4,7 @@ from agents.base_agent import BaseAgent
 from core.action import Action
 
 class SimulatedAnnealingAgent(BaseAgent):
-    def __init__(self, seed=0, max_iterations=500,
+    def __init__(self, seed=0, max_iterations=1,
                  initial_temperature=10.0, cooling_rate=0.95):
         self.max_iterations = max_iterations
         self.initial_temperature = initial_temperature
@@ -58,6 +58,10 @@ class SimulatedAnnealingAgent(BaseAgent):
                 
             if not neighbors:
                 break
+                
+            for neighbor in neighbors:
+                if neighbor not in self._visited_log:
+                    self._visited_log.append(neighbor)
                 
             next_pos = self._rng.choice(neighbors)
             next_cost = self._manhattan_distance(next_pos, goal)

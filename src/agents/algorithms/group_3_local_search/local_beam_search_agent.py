@@ -10,7 +10,7 @@ class LocalBeamSearchAgent(BaseAgent):
     và chọn ra k trạng thái tốt nhất (có khoảng cách Manhattan tới đích ngắn nhất) để đi tiếp.
     """
     
-    def __init__(self, k=5, max_steps=250, seed=0):
+    def __init__(self, k=5, max_steps=1, seed=0):
         self.k = k
         self.max_steps = max_steps
         self._rng = random.Random(seed)

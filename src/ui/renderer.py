@@ -24,34 +24,74 @@ class Renderer:
         4: "Noc Nha", 5: "San Vuon", 6: "Nha Kho"
     }
 
-    def __init__(self, cell_size=40, grid_size=15):
+    def __init__(self, cell_size=None, grid_size=15):
+        # Center the window on screen before pygame init (if not already centered)
+        if 'SDL_VIDEO_CENTERED' not in os.environ:
+            os.environ['SDL_VIDEO_CENTERED'] = '1'
+        
         pygame.init()
-        self.cell_size = cell_size
+        
+        # Kích thước cố định như launcher (800x600)
+        self.window_width = 800
+        self.window_height = 600
+        
         self.grid_size = grid_size
         self.hud_height = 80
         self.bottom_height = 50
+        self.left_panel_width = 250  # Bảng thông tin bên trái
         self.jerry_thought = "Pho mai o dau nhi..."
         
-        # Tính toán kích thước cửa sổ game tổng thể
-        window_width = self.grid_size * self.cell_size
-        window_height = self.grid_size * self.cell_size + self.hud_height + self.bottom_height
+        # Tính toán cell_size tự động để vừa với cửa sổ 800x600
+        available_width = self.window_width - self.left_panel_width
+        available_height = self.window_height - self.bottom_height
         
-        # Mở cửa sổ hiển thị với kích thước tương ứng
-        self.screen = pygame.display.set_mode((window_width, window_height))
+        # Chọn cell_size nhỏ nhất để vừa với grid
+        cell_size_w = available_width // self.grid_size
+        cell_size_h = available_height // self.grid_size
+        self.cell_size = min(cell_size_w, cell_size_h)
+        
+        # Mở cửa sổ hiển thị với kích thước cố định 800x600
+        self.screen = pygame.display.set_mode((self.window_width, self.window_height))
         pygame.display.set_caption("Tom & Jerry: AI Escape")
         
         # Fonts cho HUD
         self.font_hud = pygame.font.SysFont("Courier New", 20, bold=True)
         self.font_hud_sm = pygame.font.SysFont("Courier New", 14, bold=True)
         self.font_thought = pygame.font.SysFont("Courier New", 16, bold=True)
+        
+        # Fonts cho Left Panel
+        self.font_panel_title = pygame.font.SysFont("Courier New", 16, bold=True)
+        self.font_panel_text = pygame.font.SysFont("Courier New", 12, bold=False)
+        self.font_panel_small = pygame.font.SysFont("Courier New", 10, bold=False)
+        
+        # Level descriptions
+        self.level_descriptions = {
+            1: "Tom dang nau an\ntrong bep.\nCan than voi bep lua!",
+            2: "Phong khach rong rai\nvoi nhieu vat can.\nTham do lam cham!",
+            3: "Tren mai nha cheo leo.\nMan hinh tu dong cuon!",
+            4: "Tren noc nha co trong luc.\nNhay va di chuyen kheo!",
+            5: "San vuon day suong mu.\nTam nhin bi che kin!",
+            6: "Nha kho day nguy hiem.\nDoi dau voi Boss!"
+        }
+        
+        # Current level info for panel
+        self.current_level_id = 1
+        self.selected_algorithm = "BFS"  # Default algorithm
+        self.auto_mode_status = ""  # Trạng thái chế độ tự động
+        self.ai_stats = {
+            'nodes_visited': 0,
+            'path_length': 0,
+            'time_taken': 0.0,
+            'success': False
+        }
 
         # Sương mù (Fog effect)
-        self.fog_surf = pygame.Surface((window_width * 2, window_height), pygame.SRCALPHA)
+        self.fog_surf = pygame.Surface((self.window_width * 2, self.window_height), pygame.SRCALPHA)
         # Tạo noise mờ mờ cho sương mù
         for _ in range(500):
             x = pygame.time.get_ticks() % 1000 + pygame.time.get_ticks() % 500  # just random looking seed
             pygame.draw.circle(self.fog_surf, (200, 210, 220, 8), 
-                             (os.urandom(1)[0]*window_width*2//255, os.urandom(1)[0]*window_height//255), 
+                             (os.urandom(1)[0]*self.window_width*2//255, os.urandom(1)[0]*self.window_height//255), 
                              os.urandom(1)[0] % 60 + 20)
 
         # Xác định đường dẫn Assets
@@ -72,8 +112,8 @@ class Renderer:
         self.level_tile_imgs = {}  # Dict tile sprites theo tên
         self.current_level_id = None
 
-        # Tải sprites Jerry
-        self.jerry_sprites = []
+        # Tải sprites Jerry - Standing
+        self.jerry_standing_sprites = []
         jerry_standing_dir = os.path.join(self.assets_dir, "characters", "jerry", "Standing")
         if os.path.exists(jerry_standing_dir):
             jerry_files = sorted(glob.glob(os.path.join(jerry_standing_dir, "*.png")))
@@ -81,9 +121,26 @@ class Renderer:
                 try:
                     img = pygame.image.load(f).convert_alpha()
                     img = pygame.transform.scale(img, (self.cell_size - 4, self.cell_size - 4))
-                    self.jerry_sprites.append(img)
+                    self.jerry_standing_sprites.append(img)
                 except Exception as e:
-                    print(f"[Renderer Warning] Loi tai sprite Jerry {f}: {e}")
+                    print(f"[Renderer Warning] Loi tai sprite Jerry Standing {f}: {e}")
+        
+        # Tải sprites Jerry - Running
+        self.jerry_running_sprites = []
+        jerry_running_dir = os.path.join(self.assets_dir, "characters", "jerry", "Running")
+        if os.path.exists(jerry_running_dir):
+            jerry_files = sorted(glob.glob(os.path.join(jerry_running_dir, "*.png")))
+            for f in jerry_files:
+                try:
+                    img = pygame.image.load(f).convert_alpha()
+                    img = pygame.transform.scale(img, (self.cell_size - 4, self.cell_size - 4))
+                    self.jerry_running_sprites.append(img)
+                except Exception as e:
+                    print(f"[Renderer Warning] Loi tai sprite Jerry Running {f}: {e}")
+        
+        # Track Jerry's last action and facing direction
+        self.jerry_last_action = None
+        self.jerry_facing_right = True  # Default facing right
 
         # Tải sprites Tom
         self.tom_sprites = []
@@ -93,7 +150,7 @@ class Renderer:
             for f in tom_files:
                 try:
                     img = pygame.image.load(f).convert_alpha()
-                    img = pygame.transform.scale(img, (self.cell_size - 4, self.cell_size - 4))
+                    img = pygame.transform.scale(img, (self.cell_size * 2 - 4, self.cell_size * 2 - 4))
                     self.tom_sprites.append(img)
                 except Exception as e:
                     print(f"[Renderer Warning] Loi tai sprite Tom {f}: {e}")
@@ -106,7 +163,7 @@ class Renderer:
             for f in spike_files:
                 try:
                     img = pygame.image.load(f).convert_alpha()
-                    img = pygame.transform.scale(img, (self.cell_size - 4, self.cell_size - 4))
+                    img = pygame.transform.scale(img, (self.cell_size * 2 - 4, self.cell_size * 2 - 4))
                     self.spike_sprites.append(img)
                 except Exception as e:
                     print(f"[Renderer Warning] Loi tai sprite Spike {f}: {e}")
@@ -117,6 +174,7 @@ class Renderer:
             return  # Da tai roi
         self.current_level_id = level_id
         self.level_tile_imgs = {}
+        self.tile_grid = {}  # Map từ (row, col) -> tile_name
         
         # Load extracted sprites
         tiles_dir = os.path.join(self.assets_dir, 'tiles')
@@ -153,6 +211,27 @@ class Renderer:
         # Pre-render wall tile
         self._wall_tile = pygame.Surface((self.cell_size, self.cell_size))
         self._render_wall_tile(self._wall_tile, self.palette)
+    
+    def load_tile_grid_from_map(self, map_file_path):
+        """Load tile grid mapping từ map JSON file."""
+        import json
+        from pathlib import Path
+        
+        try:
+            with open(map_file_path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            
+            tilesets = data.get('tilesets', {})
+            terrain = data['layers'][0]['data']
+            
+            self.tile_grid = {}
+            for r, row in enumerate(terrain):
+                for c, tile_id in enumerate(row):
+                    tile_name = tilesets[str(tile_id)]['name']
+                    self.tile_grid[(r, c)] = tile_name
+        except Exception as e:
+            print(f"[Renderer Warning] Could not load tile grid: {e}")
+            self.tile_grid = {}
 
     def _render_floor_tile(self, surface, base_color):
         """Pre-render mot o san sach se."""
@@ -230,14 +309,31 @@ class Renderer:
         """Ve o duong di, co tich hop sprite rieng."""
         # Chon mau ban co (2 mau xen ke)
         col = rect.left // max(rect.width, 1)
-        row = (rect.top - self.hud_height) // max(rect.height, 1)
+        row = rect.top // max(rect.height, 1)
         if (col + row) % 2 == 0:
             self.screen.blit(self._floor_tile_1, rect.topleft)
         else:
             self.screen.blit(self._floor_tile_2, rect.topleft)
         
-        # Kiem tra xem co sprite cat san khong
-        if tile_name == 'cost_2' and 'red_carpet' in self.level_tile_imgs:
+        # Kitchen Stove for Level 1 (cost 3.0 = dangerous)
+        if tile_name == 'trap' and 'stove' in self.level_tile_imgs and self.current_level_id == 1:
+            self.screen.blit(self.level_tile_imgs['stove'], rect.topleft)
+            return
+        
+        # Living Room Rug for Level 2 (cost 2.0)
+        if tile_name == 'cost_2' and 'living_rug' in self.level_tile_imgs and self.current_level_id == 2:
+            self.screen.blit(self.level_tile_imgs['living_rug'], rect.topleft)
+            return
+        # Stairs for Level 2 (cost 1.5)
+        elif tile_name == 'roof' and 'stairs' in self.level_tile_imgs and self.current_level_id == 2:
+            self.screen.blit(self.level_tile_imgs['stairs'], rect.topleft)
+            return
+        
+        # Kiem tra xem co sprite cat san khong - Living Room Rug (old)
+        if tile_name == 'cost_2' and 'rug' in self.level_tile_imgs and self.current_level_id == 2:
+            self.screen.blit(self.level_tile_imgs['rug'], rect.topleft)
+            return
+        elif tile_name == 'cost_2' and 'red_carpet' in self.level_tile_imgs:
             self.screen.blit(self.level_tile_imgs['red_carpet'], rect.topleft)
             return
         elif tile_name == 'cost_half' and 'water_puddle' in self.level_tile_imgs:
@@ -278,7 +374,7 @@ class Renderer:
     def _draw_bg_tile(self, rect):
         """Ve tile nen theo level hien tai."""
         col = rect.left // max(rect.width, 1)
-        row = (rect.top - self.hud_height) // max(rect.height, 1)
+        row = rect.top // max(rect.height, 1)
         if (col + row) % 2 == 0:
             self.screen.blit(self._floor_tile_1, rect.topleft)
         else:
@@ -322,14 +418,18 @@ class Renderer:
     def draw_state(self, state: GameState, flip=True):
         """Ve trang thai tinh hien tai cua luoi len man hinh."""
         is_level_3 = (self.current_level_id == 3)
-        oy = self.hud_height  # offset Y cho grid
+        ox = self.left_panel_width  # offset X cho grid (bảng trái)
+        oy = 0  # offset Y cho grid
 
         self.screen.fill(COLORS['background'])
         
-        # Ve luoi gach/nen (offset boi hud_height)
+        # Vẽ bảng thông tin bên trái
+        self.draw_left_panel(state)
+        
+        # Ve luoi gach/nen (offset boi left_panel_width va hud_height)
         for r in range(state.grid_size):
             for c in range(state.grid_size):
-                rect = pygame.Rect(c * self.cell_size, oy + r * self.cell_size, self.cell_size, self.cell_size)
+                rect = pygame.Rect(ox + c * self.cell_size, oy + r * self.cell_size, self.cell_size, self.cell_size)
                 if (r, c) in state.walls:
                     self._draw_wall_tile(rect, r, c, state)
                 else:
@@ -339,16 +439,18 @@ class Renderer:
 
         # Vẽ pho mát
         if state.cheese_pos:
-            cheese_rect = pygame.Rect(state.cheese_pos[1] * self.cell_size, 
+            cheese_rect = pygame.Rect(ox + state.cheese_pos[1] * self.cell_size, 
                                       oy + state.cheese_pos[0] * self.cell_size, 
                                       self.cell_size, self.cell_size)
             self.draw_cheese(cheese_rect)
 
-        # Vẽ Jerry
+        # Vẽ Jerry với animation phù hợp
         jerry_center = (
-            state.jerry_pos[1] * self.cell_size + self.cell_size // 2,
+            ox + state.jerry_pos[1] * self.cell_size + self.cell_size // 2,
             oy + state.jerry_pos[0] * self.cell_size + self.cell_size // 2
         )
+        
+        # Update thought bubble
         if hasattr(state, 'jerry_stunned_turns') and state.jerry_stunned_turns > 0:
             pygame.draw.circle(self.screen, (255, 255, 0), jerry_center, self.cell_size // 2 + 2, 2)
             self.jerry_thought = "Ouch! Dang bi choang..."
@@ -357,23 +459,71 @@ class Renderer:
         else:
             thoughts = ["Pho mai o dau nhi...", "Phai can than!", "Di thoi nao!", "Gan toi roi..."]
             self.jerry_thought = thoughts[(state.turn // 3) % len(thoughts)]
+        
+        # Determine which sprites to use and facing direction
+        is_moving = False
+        
+        if hasattr(state, 'last_action') and state.last_action is not None:
+            from core.action import Action
+            action = state.last_action
             
-        if self.jerry_sprites:
-            frame_idx = (pygame.time.get_ticks() // 200) % len(self.jerry_sprites)
-            sprite = self.jerry_sprites[frame_idx]
+            # Update facing direction based on LEFT/RIGHT movement
+            if action in [Action.LEFT, Action.JUMP_LEFT]:
+                self.jerry_facing_right = False
+                is_moving = True
+            elif action in [Action.RIGHT, Action.JUMP_RIGHT]:
+                self.jerry_facing_right = True
+                is_moving = True
+            elif action in [Action.UP, Action.DOWN, Action.JUMP]:
+                is_moving = True
+            elif action == Action.STAY:
+                is_moving = False
+            # If no action or None, not moving (default to standing)
+        else:
+            # No action recorded yet - default to standing
+            is_moving = False
+        
+        # Select sprite set based on movement
+        if is_moving and self.jerry_running_sprites:
+            sprites = self.jerry_running_sprites
+            frame_speed = 150  # Faster animation for running
+        else:
+            # Use standing sprites (default when not moving or at start)
+            sprites = self.jerry_standing_sprites if self.jerry_standing_sprites else None
+            frame_speed = 300  # Slower animation for standing
+        
+        # Draw Jerry sprite
+        if sprites:
+            frame_idx = (pygame.time.get_ticks() // frame_speed) % len(sprites)
+            sprite = sprites[frame_idx]
+            
+            # Flip sprite horizontally if facing left
+            if not self.jerry_facing_right:
+                sprite = pygame.transform.flip(sprite, True, False)
+            
             sprite_rect = sprite.get_rect(center=jerry_center)
             self.screen.blit(sprite, sprite_rect)
         else:
+            # Fallback to simple circle if no sprites
             pygame.draw.circle(self.screen, COLORS['jerry'], jerry_center, self.cell_size // 2 - 4)
 
         # Vẽ Kẻ thù
         if hasattr(state, 'enemies') and state.enemies:
             for (eid, etype, epos, ehp) in state.enemies:
                 if ehp <= 0: continue
-                enemy_center = (
-                    epos[1] * self.cell_size + self.cell_size // 2,
-                    oy + epos[0] * self.cell_size + self.cell_size // 2
-                )
+                
+                # Center offset for 2x2 size enemies
+                if etype in ['tom', 'spike']:
+                    enemy_center = (
+                        ox + epos[1] * self.cell_size + self.cell_size,
+                        oy + epos[0] * self.cell_size + self.cell_size
+                    )
+                else:
+                    enemy_center = (
+                        ox + epos[1] * self.cell_size + self.cell_size // 2,
+                        oy + epos[0] * self.cell_size + self.cell_size // 2
+                    )
+
                 if etype == 'tom' and self.tom_sprites:
                     frame_idx = (pygame.time.get_ticks() // 150) % len(self.tom_sprites)
                     sprite = self.tom_sprites[frame_idx]
@@ -398,7 +548,7 @@ class Renderer:
             for row, column in state.fog_cells - visible:
                 self.screen.blit(
                     fog_tile,
-                    (column * self.cell_size, oy + row * self.cell_size),
+                    (ox + column * self.cell_size, oy + row * self.cell_size),
                 )
         elif self.current_level_id == 5 and hasattr(self, 'fog_surf'):
             t = pygame.time.get_ticks()
@@ -415,20 +565,24 @@ class Renderer:
 
     def draw_hud(self, state: GameState):
         """Vẽ thanh HUD ở trên cùng: HP, Turn, Score, Level."""
+        ox = self.left_panel_width  # Bắt đầu sau bảng trái
         w = self.grid_size * self.cell_size
-        hud_rect = pygame.Rect(0, 0, w, self.hud_height)
-        pygame.draw.rect(self.screen, (15, 15, 20), hud_rect)
-        pygame.draw.line(self.screen, (80, 80, 100), (0, self.hud_height - 1), (w, self.hud_height - 1), 2)
+        # Draw semi-transparent HUD overlay
+        overlay = pygame.Surface((w, self.hud_height), pygame.SRCALPHA)
+        overlay.fill((15, 15, 20, 160)) # Semi-transparent dark background
+        self.screen.blit(overlay, (ox, 0))
+        
+        pygame.draw.line(self.screen, (80, 80, 100, 150), (ox, self.hud_height - 1), (ox + w, self.hud_height - 1), 2)
 
         # Level name
         lvl_name = self.LEVEL_NAMES.get(self.current_level_id, f"Level {self.current_level_id}")
         lvl_text = self.font_hud.render(f"LEVEL {self.current_level_id}: {lvl_name}", True, (0, 229, 255))
-        self.screen.blit(lvl_text, (15, 8))
+        self.screen.blit(lvl_text, (ox + 15, 8))
 
         # HP hearts
         hp = state.jerry_hp
         max_hp = state.jerry_max_hp
-        heart_x = 15
+        heart_x = ox + 15
         heart_y = 38
         hp_label = self.font_hud_sm.render("HP:", True, (255, 80, 80))
         self.screen.blit(hp_label, (heart_x, heart_y + 2))
@@ -451,16 +605,16 @@ class Renderer:
 
         # Turn & Score (right side)
         turn_text = self.font_hud.render(f"Turn: {state.turn}", True, (200, 200, 210))
-        self.screen.blit(turn_text, (w - 200, 8))
+        self.screen.blit(turn_text, (ox + w - turn_text.get_width() - 15, 8))
         score_text = self.font_hud.render(f"Score: {state.score}", True, (255, 215, 0))
-        self.screen.blit(score_text, (w - 200, 38))
+        self.screen.blit(score_text, (ox + w - score_text.get_width() - 15, 38))
 
         # Boss HP bar (Level 6)
         if hasattr(state, 'enemies') and state.enemies:
             for (eid, etype, epos, ehp) in state.enemies:
                 if etype in ['vacuum_boss', 'tom', 'enemy_adversarial'] and ehp > 0:
                     bar_w = 150
-                    bar_x = w // 2 - bar_w // 2
+                    bar_x = ox + w // 2 - bar_w // 2
                     bar_y = 55
                     boss_label = self.font_hud_sm.render("BOSS", True, (255, 100, 100))
                     self.screen.blit(boss_label, (bar_x, bar_y - 14))
@@ -469,34 +623,169 @@ class Renderer:
                     pygame.draw.rect(self.screen, (220, 40, 40), (bar_x, bar_y, fill_w, 12))
                     pygame.draw.rect(self.screen, (255, 80, 80), (bar_x, bar_y, bar_w, 12), 1)
 
+    def draw_left_panel(self, state: GameState):
+        """Vẽ bảng thông tin bên trái với thông tin game, điều khiển AI và hướng dẫn."""
+        panel_width = self.left_panel_width
+        panel_height = self.window_height
+        
+        # Background cho panel
+        panel_rect = pygame.Rect(0, 0, panel_width, panel_height)
+        pygame.draw.rect(self.screen, (20, 20, 25), panel_rect)
+        pygame.draw.line(self.screen, (60, 60, 70), (panel_width - 1, 0), (panel_width - 1, panel_height), 2)
+        
+        y_offset = 10
+        padding_x = 10
+        
+        # ===== PHẦN 1: THÔNG TIN GAME =====
+        section_title = self.font_panel_title.render("THONG TIN GAME", True, (0, 229, 255))
+        self.screen.blit(section_title, (padding_x, y_offset))
+        y_offset += 25
+        
+        # Tên màn
+        level_name = self.LEVEL_NAMES.get(self.current_level_id, f"Level {self.current_level_id}")
+        level_text = self.font_panel_text.render(f"Man: {level_name}", True, (200, 200, 210))
+        self.screen.blit(level_text, (padding_x + 5, y_offset))
+        y_offset += 20
+        
+        # Mô tả màn
+        desc = self.level_descriptions.get(self.current_level_id, "")
+        desc_lines = desc.split('\n')
+        for line in desc_lines:
+            desc_surf = self.font_panel_small.render(line, True, (150, 150, 160))
+            self.screen.blit(desc_surf, (padding_x + 5, y_offset))
+            y_offset += 12
+        
+        y_offset += 10
+        pygame.draw.line(self.screen, (60, 60, 70), (padding_x, y_offset), (panel_width - padding_x, y_offset), 1)
+        y_offset += 15
+        
+        # ===== PHẦN 2: BẢNG ĐIỀU KHIỂN AI =====
+        ai_title = self.font_panel_title.render("DIEU KHIEN AI", True, (255, 193, 7))
+        self.screen.blit(ai_title, (padding_x, y_offset))
+        y_offset += 25
+        
+        # Thuật toán hiện tại
+        algo_text = self.font_panel_text.render(f"Thuat toan:", True, (200, 200, 210))
+        self.screen.blit(algo_text, (padding_x + 5, y_offset))
+        y_offset += 18
+        
+        algo_name = self.font_panel_text.render(f"> {self.selected_algorithm}", True, (100, 255, 100))
+        self.screen.blit(algo_name, (padding_x + 10, y_offset))
+        y_offset += 20
+        
+        # Hiển thị trạng thái AUTO nếu đang bật
+        if self.auto_mode_status:
+            auto_text = self.font_panel_small.render(self.auto_mode_status, True, (255, 215, 0))
+            self.screen.blit(auto_text, (padding_x + 10, y_offset))
+            y_offset += 15
+        
+        # Thống kê AI (nếu có)
+        if self.ai_stats['success'] or self.ai_stats['nodes_visited'] > 0:
+            y_offset += 5
+            stats_title = self.font_panel_small.render("Thong ke:", True, (180, 180, 190))
+            self.screen.blit(stats_title, (padding_x + 5, y_offset))
+            y_offset += 15
+            
+            # Số nút đã duyệt
+            nodes_text = self.font_panel_small.render(f"Nut duyet: {self.ai_stats['nodes_visited']}", True, (150, 150, 160))
+            self.screen.blit(nodes_text, (padding_x + 10, y_offset))
+            y_offset += 12
+            
+            # Độ dài đường
+            path_text = self.font_panel_small.render(f"Do dai: {self.ai_stats['path_length']}", True, (150, 150, 160))
+            self.screen.blit(path_text, (padding_x + 10, y_offset))
+            y_offset += 12
+            
+            # Thời gian
+            time_text = self.font_panel_small.render(f"Thoi gian: {self.ai_stats['time_taken']:.2f}s", True, (150, 150, 160))
+            self.screen.blit(time_text, (padding_x + 10, y_offset))
+            y_offset += 12
+            
+            # Kết quả
+            if self.ai_stats['success']:
+                result_text = self.font_panel_small.render("Ket qua: THANH CONG", True, (100, 255, 100))
+            else:
+                result_text = self.font_panel_small.render("Ket qua: CHUA XONG", True, (255, 200, 100))
+            self.screen.blit(result_text, (padding_x + 10, y_offset))
+            y_offset += 15
+        
+        y_offset += 10
+        pygame.draw.line(self.screen, (60, 60, 70), (padding_x, y_offset), (panel_width - padding_x, y_offset), 1)
+        y_offset += 15
+        
+        # ===== PHẦN 3: HƯỚNG DẪN PHÍM =====
+        guide_title = self.font_panel_title.render("HUONG DAN", True, (255, 100, 150))
+        self.screen.blit(guide_title, (padding_x, y_offset))
+        y_offset += 25
+        
+        # Danh sách phím điều khiển
+        controls = [
+            ("←", "Di chuyen trai"),
+            ("→", "Di chuyen phai"),
+            ("↑", "Di chuyen len"),
+            ("↓", "Di chuyen xuong"),
+            ("F3", "Tim duong AI"),
+            ("F4", "Tu dong di"),
+            ("F1", "Doi thuat toan"),
+            ("ESC", "Thoat/Menu"),
+            ("R", "Khoi dong lai")
+        ]
+        
+        for key, desc in controls:
+            # Vẽ key
+            key_surf = self.font_panel_text.render(key, True, (255, 215, 0))
+            self.screen.blit(key_surf, (padding_x + 5, y_offset))
+            
+            # Vẽ description
+            desc_surf = self.font_panel_small.render(desc, True, (150, 150, 160))
+            self.screen.blit(desc_surf, (padding_x + 40, y_offset + 2))
+            y_offset += 16
+
     def draw_bottom_panel(self, state: GameState):
         """Vẽ panel dưới cùng hiển thị suy nghĩ của Jerry."""
+        ox = self.left_panel_width  # Bắt đầu sau bảng trái
         w = self.grid_size * self.cell_size
-        panel_y = self.hud_height + self.grid_size * self.cell_size
-        panel_rect = pygame.Rect(0, panel_y, w, self.bottom_height)
+        panel_y = self.grid_size * self.cell_size
+        panel_rect = pygame.Rect(ox, panel_y, w, self.bottom_height)
         pygame.draw.rect(self.screen, (15, 15, 20), panel_rect)
-        pygame.draw.line(self.screen, (80, 80, 100), (0, panel_y), (w, panel_y), 2)
+        pygame.draw.line(self.screen, (80, 80, 100), (ox, panel_y), (ox + w, panel_y), 2)
 
         # Jerry icon + thought bubble
         jerry_label = self.font_hud_sm.render("Jerry:", True, (139, 69, 19))
-        self.screen.blit(jerry_label, (15, panel_y + 8))
+        self.screen.blit(jerry_label, (ox + 15, panel_y + 8))
         
         # Thought text with typing animation
         chars_shown = min(len(self.jerry_thought), (pygame.time.get_ticks() // 50) % (len(self.jerry_thought) + 20))
         display_text = self.jerry_thought[:chars_shown]
         thought_surf = self.font_thought.render(f'"{display_text}"', True, (180, 200, 180))
-        self.screen.blit(thought_surf, (80, panel_y + 8))
+        self.screen.blit(thought_surf, (ox + 80, panel_y + 8))
 
-        # Hint
-        hint = self.font_hud_sm.render("F3: AI | ESC: Menu", True, (100, 100, 120))
-        self.screen.blit(hint, (w - 170, panel_y + 30))
+        # (Removed hint as per request)
 
     def _draw_wall_tile(self, rect, r, c, state):
         """Ve o tuong/chuong ngai vat bang sprite hoac fallback."""
         lvl = self.current_level_id
         
-        # Dung sprite neu co
-        if lvl == 5 and 'bush' in self.level_tile_imgs:
+        # Check tile_grid for the tile name at this position
+        if hasattr(self, 'tile_grid') and (r, c) in self.tile_grid:
+            tile_name = self.tile_grid[(r, c)]
+            if tile_name in self.level_tile_imgs:
+                self.screen.blit(self.level_tile_imgs[tile_name], rect.topleft)
+                return
+        
+        # Level-specific fallback sprites (for special positioning)
+        if lvl == 2:
+            # Living room assets
+            if 'cabinet' in self.level_tile_imgs and (r, c) in [(1, 3), (1, 13)]:
+                self.screen.blit(self.level_tile_imgs['cabinet'], rect.topleft)
+                return
+            elif 'sofa' in self.level_tile_imgs and c == 3 and r in [4, 5, 6]:
+                self.screen.blit(self.level_tile_imgs['sofa'], rect.topleft)
+                return
+            elif 'sofa' in self.level_tile_imgs and c == 11 and r in [4, 5, 6]:
+                self.screen.blit(self.level_tile_imgs['sofa'], rect.topleft)
+                return
+        elif lvl == 5 and 'bush' in self.level_tile_imgs:
             self.screen.blit(self.level_tile_imgs['bush'], rect.topleft)
             return
         elif lvl == 6 and 'wooden_crate' in self.level_tile_imgs:
@@ -530,9 +819,34 @@ class Renderer:
         if cost >= 3.0: return 'trap'
         if cost == 1.5: return 'roof'
         return None
+    
+    def set_algorithm(self, algorithm_name: str):
+        """Cập nhật thuật toán AI đang chọn."""
+        self.selected_algorithm = algorithm_name
+    
+    def set_auto_mode_status(self, status: str):
+        """Cập nhật trạng thái chế độ tự động."""
+        self.auto_mode_status = status
+    
+    def update_ai_stats(self, nodes_visited: int, path_length: int, time_taken: float, success: bool):
+        """Cập nhật thống kê sau khi chạy AI."""
+        self.ai_stats['nodes_visited'] = nodes_visited
+        self.ai_stats['path_length'] = path_length
+        self.ai_stats['time_taken'] = time_taken
+        self.ai_stats['success'] = success
+    
+    def reset_ai_stats(self):
+        """Reset thống kê AI."""
+        self.ai_stats = {
+            'nodes_visited': 0,
+            'path_length': 0,
+            'time_taken': 0.0,
+            'success': False
+        }
 
     def draw_visited_cells(self, visited_cells: list, flip=True):
         """Chức năng vẽ đè các màu sắc loang mờ nhạt dần lên các ô đã duyệt qua."""
+        ox = self.left_panel_width  # offset X cho grid
         total = len(visited_cells)
         for i, (r, c) in enumerate(visited_cells):
             if (r, c) == visited_cells[-1]: 
@@ -543,7 +857,7 @@ class Renderer:
                          
             surf = pygame.Surface((self.cell_size, self.cell_size), pygame.SRCALPHA)
             surf.fill(color)
-            self.screen.blit(surf, (c * self.cell_size, self.hud_height + r * self.cell_size))
+            self.screen.blit(surf, (ox + c * self.cell_size, r * self.cell_size))
             
         if flip:
             pygame.display.flip()
@@ -552,11 +866,12 @@ class Renderer:
         """Vẽ một đường dẫn màu xanh lá cây với các nút nhấn tròn."""
         if not path or len(path) < 2:
             return
-            
+        
+        ox = self.left_panel_width  # offset X cho grid
         points = []
         for r, c in path:
-            center_x = c * self.cell_size + self.cell_size // 2
-            center_y = self.hud_height + r * self.cell_size + self.cell_size // 2
+            center_x = ox + c * self.cell_size + self.cell_size // 2
+            center_y = r * self.cell_size + self.cell_size // 2
             points.append((center_x, center_y))
             
         pygame.draw.lines(self.screen, (76, 175, 80), False, points, 5)

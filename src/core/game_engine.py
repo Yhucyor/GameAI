@@ -153,30 +153,35 @@ class GameEngine:
             jr, jc = jerry_pos
             vy = getattr(state, 'jerry_velocity_y', 0)
 
+            # Store horizontal movement direction
+            horizontal_move = Action.STAY
+            
             if eff_action == Action.UP:
                 eff_action = Action.JUMP
             elif eff_action == Action.DOWN:
                 # Fast-fall khi đang ở trên không; nếu đang đứng trên nền thì giữ nguyên.
                 vy = max(vy, 1)
                 eff_action = Action.STAY
+            elif eff_action == Action.JUMP_LEFT:
+                horizontal_move = Action.LEFT
+                eff_action = Action.JUMP
+            elif eff_action == Action.JUMP_RIGHT:
+                horizontal_move = Action.RIGHT
+                eff_action = Action.JUMP
+            elif eff_action in [Action.LEFT, Action.RIGHT]:
+                horizontal_move = eff_action
+                eff_action = Action.STAY  # No vertical jump, just horizontal movement
             
-            # 1. Bẻ cong Action Space
-            if eff_action in [Action.JUMP, Action.JUMP_LEFT, Action.JUMP_RIGHT]:
+            # 1. Xử lý nhảy
+            if eff_action == Action.JUMP:
                 # Chỉ được nhảy nếu ngay dưới chân (jr+1, jc) là tường (đứng trên đất)
                 if (jr+1, jc) in state.walls:
                     vy = -3  # Lực nảy lên 3 ô
-                    # Nếu nhảy chéo, chuyển action thành trái/phải để tiếp tục di chuyển ngang
-                    if eff_action == Action.JUMP_LEFT:
-                        eff_action = Action.LEFT
-                    elif eff_action == Action.JUMP_RIGHT:
-                        eff_action = Action.RIGHT
-                    else:
-                        eff_action = Action.STAY # Nhảy tại chỗ thì hủy di chuyển ngang
             
             # 2. Xử lý Trọng lực & Vận tốc
             vy += 1 # Gia tốc trọng trường
             
-            # 3. Tính toán vị trí mới theo vy
+            # 3. Tính toán vị trí mới theo vy (vertical movement)
             nr = jr
             for _ in range(abs(vy)):
                 step = 1 if vy > 0 else -1
@@ -186,10 +191,10 @@ class GameEngine:
                     vy = 0 # Đập đầu vào trần hoặc chạm đất -> Vận tốc về 0
                     break
                     
-            # Chồng tiếp di chuyển Trái/Phải của người chơi
-            if eff_action == Action.LEFT and jc-1 >= 0 and (nr, jc-1) not in state.walls:
+            # 4. Áp dụng di chuyển ngang (horizontal movement) - hoạt động cả khi nhảy và đi bộ
+            if horizontal_move == Action.LEFT and jc-1 >= 0 and (nr, jc-1) not in state.walls:
                 jc -= 1
-            elif eff_action == Action.RIGHT and jc+1 < state.grid_size and (nr, jc+1) not in state.walls:
+            elif horizontal_move == Action.RIGHT and jc+1 < state.grid_size and (nr, jc+1) not in state.walls:
                 jc += 1
                 
             jerry_pos = (nr, jc)
@@ -221,7 +226,15 @@ class GameEngine:
         # ================================
         # 2. XỬ LÝ VA CHẠM (JERRY TÔNG KẺ THÙ)
         # ================================
-        enemy_positions = {e[2]: e for e in state.enemies}
+        enemy_positions = {}
+        for e in state.enemies:
+            eid, etype, epos, ehp = e
+            enemy_positions[epos] = e
+            if etype in ['tom', 'spike']:
+                enemy_positions[(epos[0]+1, epos[1])] = e
+                enemy_positions[(epos[0], epos[1]+1)] = e
+                enemy_positions[(epos[0]+1, epos[1]+1)] = e
+
         if state.jerry_pos in enemy_positions:
             # Va chạm: Bật ngược lại chỗ cũ, mất 1 máu, choáng 2 turn
             state = state.apply_jerry_state(self.state.jerry_pos, hp_change=-1, stun_change=2)
@@ -236,14 +249,74 @@ class GameEngine:
                 new_enemies.append((eid, etype, epos, 1))
                 continue
                 
-            next_epos = epos # Mặc định đứng im. Logic truy đuổi sẽ tích hợp sau cho AI Agent
+            next_epos = epos # Mặc định đứng im.
             
             if etype == 'spike' and hasattr(self, 'spike_patrol_path') and self.spike_patrol_path:
                 next_epos = self.spike_patrol_path[(state.turn + 1) % len(self.spike_patrol_path)]
+            elif etype in ['tom', 'vacuum_boss', 'enemy_adversarial']:
+                # Boss truy đuổi Jerry
+                target = state.jerry_pos
+                
+                def is_valid_boss(r, c):
+                    if etype in ['tom', 'spike']:
+                        for dr, dc in [(0,0), (0,1), (1,0), (1,1)]:
+                            nr, nc = r+dr, c+dc
+                            if not (0 <= nr < state.grid_size and 0 <= nc < state.grid_size):
+                                return False
+                            if (nr, nc) in state.walls:
+                                return False
+                        return True
+                    else:
+                        return 0 <= r < state.grid_size and 0 <= c < state.grid_size and (r, c) not in state.walls
 
-            
+                def hits_jerry(r, c):
+                    if etype in ['tom', 'spike']:
+                        return target in [(r,c), (r+1,c), (r,c+1), (r+1,c+1)]
+                    return target == (r, c)
+                
+                from collections import deque
+                queue = deque([(epos[0], epos[1], [])])
+                visited = {epos}
+                found_path = None
+                
+                while queue:
+                    r, c, path = queue.popleft()
+                    if hits_jerry(r, c):
+                        found_path = path
+                        break
+                        
+                    for dr, dc in [(-1,0), (1,0), (0,-1), (0,1)]:
+                        nr, nc = r + dr, c + dc
+                        if (nr, nc) not in visited and is_valid_boss(nr, nc):
+                            visited.add((nr, nc))
+                            queue.append((nr, nc, path + [(nr, nc)]))
+                
+                if found_path:
+                    next_epos = found_path[0]
+                else:
+                    # Fallback greedy
+                    best_dist = abs(epos[0] - target[0]) + abs(epos[1] - target[1])
+                    for dr, dc in [(-1,0), (1,0), (0,-1), (0,1)]:
+                        nr, nc = epos[0] + dr, epos[1] + dc
+                        if is_valid_boss(nr, nc):
+                            dist = abs(nr - target[0]) + abs(nc - target[1])
+                            if dist < best_dist:
+                                best_dist = dist
+                                next_epos = (nr, nc)
+
             # Kiểm tra va chạm (Kẻ thù tông Jerry khi di chuyển)
+            hit_jerry = False
             if next_epos == state.jerry_pos:
+                hit_jerry = True
+            elif etype in ['tom', 'spike']:
+                if state.jerry_pos in [
+                    (next_epos[0]+1, next_epos[1]),
+                    (next_epos[0], next_epos[1]+1),
+                    (next_epos[0]+1, next_epos[1]+1)
+                ]:
+                    hit_jerry = True
+            
+            if hit_jerry:
                 state = state.apply_jerry_state(state.jerry_pos, hp_change=-1, stun_change=2)
             
             new_enemies.append((eid, etype, next_epos, ehp))
@@ -259,6 +332,10 @@ class GameEngine:
             state = self._scroll_state(state)
 
         state = state.advance_turn()
+        
+        # Store the action for animation
+        state = replace(state, last_action=action)
+        
         self.state = state
         self.game_over = state.is_win() or state.is_lose()
         return state

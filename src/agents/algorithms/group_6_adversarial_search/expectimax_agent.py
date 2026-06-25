@@ -31,14 +31,27 @@ class ExpectimaxAgent(BaseAgent):
         self._grid_size = 0
         self._walls = frozenset()
     
-    def _get_valid_moves(self, pos: Tuple[int, int], state: GameState) -> List[Tuple[int, int]]:
+    def _get_valid_moves(self, pos: Tuple[int, int], state: GameState, etype: str = None) -> List[Tuple[int, int]]:
         """Lấy danh sách vị trí hợp lệ từ pos."""
         r, c = pos
         moves = []
         for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1), (0, 0)]:
             nr, nc = r + dr, c + dc
-            if 0 <= nr < state.grid_size and 0 <= nc < state.grid_size and (nr, nc) not in state.walls:
-                moves.append((nr, nc))
+            if etype in ['tom', 'spike']:
+                is_valid = True
+                for br, bc in [(0,0), (0,1), (1,0), (1,1)]:
+                    nnr, nnc = nr + br, nc + bc
+                    if not (0 <= nnr < state.grid_size and 0 <= nnc < state.grid_size):
+                        is_valid = False
+                        break
+                    if (nnr, nnc) in state.walls:
+                        is_valid = False
+                        break
+                if is_valid:
+                    moves.append((nr, nc))
+            else:
+                if 0 <= nr < state.grid_size and 0 <= nc < state.grid_size and (nr, nc) not in state.walls:
+                    moves.append((nr, nc))
         return moves
     
     def _get_jerry_actions(self, state: GameState) -> List[Action]:
@@ -103,8 +116,23 @@ class ExpectimaxAgent(BaseAgent):
         if jerry_pos == cheese_pos:
             return 10000
         
-        if boss_pos and jerry_pos == boss_pos:
-            return -10000
+        boss_type = None
+        for eid, etype, epos, ehp in state.enemies:
+            if epos == boss_pos:
+                boss_type = etype
+                break
+                
+        if boss_pos:
+            hit = False
+            if boss_type in ['tom', 'spike']:
+                if jerry_pos in [boss_pos, (boss_pos[0]+1, boss_pos[1]), (boss_pos[0], boss_pos[1]+1), (boss_pos[0]+1, boss_pos[1]+1)]:
+                    hit = True
+            else:
+                if jerry_pos == boss_pos:
+                    hit = True
+                    
+            if hit:
+                return -10000
         
         trap_penalty = 0
         cost = state.get_cost(jerry_pos)
@@ -116,18 +144,17 @@ class ExpectimaxAgent(BaseAgent):
     
     def _get_boss_move_probabilities(self, boss_pos: Tuple[int, int], 
                                       jerry_pos: Tuple[int, int],
-                                      state: GameState) -> List[Tuple[Tuple[int, int], float]]:
+                                      state: GameState,
+                                      etype: str = None) -> List[Tuple[Tuple[int, int], float]]:
         """
-        Tính xác suất di chuyển của Boss.
-        
-        Mô hình xác suất:
-        - Boss có 70% cơ hội đuổi theo Jerry (nước đi rút ngắn khoảng cách).
+        Tính xác suất cho mỗi nước đi của Boss.
+        - Boss có 70% cơ hội chọn nước đi giúp rút ngắn khoảng cách tới Jerry.
         - Boss có 30% cơ hội di chuyển ngẫu nhiên.
         
         Returns:
             List[(position, probability)]
         """
-        all_moves = self._get_valid_moves(boss_pos, state)
+        all_moves = self._get_valid_moves(boss_pos, state, etype)
         if not all_moves:
             return [(boss_pos, 1.0)]
         
@@ -180,8 +207,23 @@ class ExpectimaxAgent(BaseAgent):
             return self._evaluate(state), None
         
         boss_pos = self._get_boss_pos(state)
-        if boss_pos and state.jerry_pos == boss_pos:
-            return self._evaluate(state), None
+        boss_type = None
+        for eid, etype, epos, ehp in state.enemies:
+            if epos == boss_pos:
+                boss_type = etype
+                break
+                
+        if boss_pos:
+            hit = False
+            if boss_type in ['tom', 'spike']:
+                if state.jerry_pos in [boss_pos, (boss_pos[0]+1, boss_pos[1]), (boss_pos[0], boss_pos[1]+1), (boss_pos[0]+1, boss_pos[1]+1)]:
+                    hit = True
+            else:
+                if state.jerry_pos == boss_pos:
+                    hit = True
+                    
+            if hit:
+                return self._evaluate(state), None
         
         if is_max_turn:
             # MAX player (Jerry): Chọn action tối đa hóa giá trị kỳ vọng
@@ -205,7 +247,7 @@ class ExpectimaxAgent(BaseAgent):
             
             expected_score = 0.0
             move_probs = self._get_boss_move_probabilities(
-                boss_pos, state.jerry_pos, state
+                boss_pos, state.jerry_pos, state, boss_type
             )
             
             for move, prob in move_probs:

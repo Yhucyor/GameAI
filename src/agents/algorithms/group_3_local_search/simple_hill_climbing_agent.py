@@ -7,7 +7,7 @@ class HillClimbingAgent(BaseAgent):
     Thuật toán local search: Chọn ngay trạng thái kế cận đầu tiên TỐT HƠN trạng thái hiện tại.
     """
     
-    def __init__(self, max_steps=1000):
+    def __init__(self, max_steps=1):
         self.max_steps = max_steps
         # Khởi tạo danh sách ghi log các ô đã đi qua phục vụ Visualizer vẽ animation
         self._visited_log = []
@@ -57,43 +57,43 @@ class HillClimbingAgent(BaseAgent):
         steps = 0
         while steps < self.max_steps:
             steps += 1
-            # Cờ đánh dấu xem có tìm được hàng xóm nào tốt hơn (chi phí nhỏ hơn) không
-            found_better_neighbor = False
+            best_neighbor = None
+            best_cost = current_cost
             
-            # Duyệt qua các ô kề cạnh (Hành động mở rộng tương đương với cur_node.expand())
+            # Duyệt qua TẤT CẢ các ô kề cạnh (Steepest-Ascent Hill Climbing)
             for neighbor in state.get_neighbors(current_pos):
-                # Kiểm tra tránh Mèo (Nếu cấu trúc game yêu cầu né mèo)
+                # Kiểm tra tránh Mèo
                 if hasattr(state, 'cat_pos') and neighbor == state.cat_pos:
                     continue
                 
-                # Tránh đi lặp lại các ô đã nằm trong chuỗi đường đi hiện tại (Chống loop vô hạn)
+                # Tránh đi lặp lại các ô đã nằm trong chuỗi đường đi hiện tại
                 if neighbor in current_path:
                     continue
+                    
+                # Ghi log các hàng xóm đang được đánh giá để tạo hiệu ứng "chớp chớp" dò đường
+                self._visited_log.append(neighbor)
                     
                 # Tính chi phí (khoảng cách tới đích) của ô kề cận
                 neighbor_cost = self._manhattan_distance(neighbor, goal)
                 
-                # Tiêu chuẩn Simple Hill Climbing: Chọn NGAY neighbor ĐẦU TIÊN tốt hơn current
-                if neighbor_cost < current_cost:
-                    current_pos = neighbor
-                    current_cost = neighbor_cost
-                    current_path.append(neighbor)
+                # Cập nhật nếu tìm thấy hàng xóm tốt hơn
+                if neighbor_cost < best_cost:
+                    best_cost = neighbor_cost
+                    best_neighbor = neighbor
                     
-                    # Ghi nhận ô này vào nhật ký vẽ hình của Visualizer
-                    self._visited_log.append(current_pos)
-                    
-                    found_better_neighbor = True
-                    
-                    # Nếu ô kề này chính là đích, lập tức trả về đường đi thành công
-                    if current_pos == goal:
-                        return current_path
-                        
-                    # BREAK ngay lập tức khỏi vòng lặp for để di chuyển tới nút này (Tính chất của Simple HC)
-                    break
-            
-            # Nếu đã duyệt qua tất cả hàng xóm mà KHÔNG tìm thấy ô nào có chi phí thấp hơn,
-            # thuật toán bị kẹt ở Cực trị cục bộ (Local Optimum) hoặc Cao nguyên (Plateau) -> Dừng và chấp nhận kẹt.
-            if not found_better_neighbor:
+            # Nếu tìm được hàng xóm tốt hơn, di chuyển tới đó
+            if best_neighbor is not None:
+                current_pos = best_neighbor
+                current_cost = best_cost
+                current_path.append(current_pos)
+                
+                # Ghi nhận ô được chọn
+                self._visited_log.append(current_pos)
+                
+                if current_pos == goal:
+                    return current_path
+            else:
+                # Bị kẹt ở Cực trị cục bộ
                 break
                 
         return current_path

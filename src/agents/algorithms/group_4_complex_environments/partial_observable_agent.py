@@ -53,6 +53,14 @@ class PartialObservableAgent(BaseAgent):
             if cost > best_cost.get(current, float('inf')):
                 continue
             for neighbor in self._get_belief_neighbors(current, state.grid_size):
+                # Restrict UP movement due to gravity jump limit (max 3 cells high)
+                if neighbor[0] < current[0]:
+                    gr = current[0]
+                    while gr < state.grid_size and (gr, current[1]) not in state.walls:
+                        gr += 1
+                    if gr - neighbor[0] > 3:
+                        continue
+                        
                 new_cost = cost + 1
                 if new_cost >= best_cost.get(neighbor, float('inf')):
                     continue

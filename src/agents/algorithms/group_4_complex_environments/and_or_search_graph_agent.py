@@ -33,6 +33,14 @@ class AndOrSearchGraphAgent(BaseAgent):
             if current == goal:
                 return path
             for neighbor in state.get_neighbors(current):
+                # Restrict UP movement due to gravity jump limit (max 3 cells high)
+                if neighbor[0] < current[0]:
+                    gr = current[0]
+                    while gr < state.grid_size and (gr, current[1]) not in state.walls:
+                        gr += 1
+                    if gr - neighbor[0] > 3:
+                        continue
+                
                 if neighbor not in reached:
                     reached.add(neighbor)
                     frontier.append(path + [neighbor])

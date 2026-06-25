@@ -32,14 +32,27 @@ class MinimaxAgent(BaseAgent):
         self._grid_size = 0
         self._walls = frozenset()
     
-    def _get_valid_moves(self, pos: Tuple[int, int], state: GameState) -> List[Tuple[int, int]]:
+    def _get_valid_moves(self, pos: Tuple[int, int], state: GameState, etype: str = None) -> List[Tuple[int, int]]:
         """Lấy danh sách vị trí hợp lệ từ pos."""
         r, c = pos
         moves = []
         for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1), (0, 0)]:
             nr, nc = r + dr, c + dc
-            if 0 <= nr < state.grid_size and 0 <= nc < state.grid_size and (nr, nc) not in state.walls:
-                moves.append((nr, nc))
+            if etype in ['tom', 'spike']:
+                is_valid = True
+                for br, bc in [(0,0), (0,1), (1,0), (1,1)]:
+                    nnr, nnc = nr + br, nc + bc
+                    if not (0 <= nnr < state.grid_size and 0 <= nnc < state.grid_size):
+                        is_valid = False
+                        break
+                    if (nnr, nnc) in state.walls:
+                        is_valid = False
+                        break
+                if is_valid:
+                    moves.append((nr, nc))
+            else:
+                if 0 <= nr < state.grid_size and 0 <= nc < state.grid_size and (nr, nc) not in state.walls:
+                    moves.append((nr, nc))
         return moves
     
     def _get_jerry_actions(self, state: GameState) -> List[Action]:
@@ -112,8 +125,23 @@ class MinimaxAgent(BaseAgent):
         if jerry_pos == cheese_pos:
             return 10000  # Jerry lấy được cheese
         
-        if boss_pos and jerry_pos == boss_pos:
-            return -10000  # Boss bắt được Jerry
+        boss_type = None
+        for eid, etype, epos, ehp in state.enemies:
+            if epos == boss_pos:
+                boss_type = etype
+                break
+                
+        if boss_pos:
+            hit = False
+            if boss_type in ['tom', 'spike']:
+                if jerry_pos in [boss_pos, (boss_pos[0]+1, boss_pos[1]), (boss_pos[0], boss_pos[1]+1), (boss_pos[0]+1, boss_pos[1]+1)]:
+                    hit = True
+            else:
+                if jerry_pos == boss_pos:
+                    hit = True
+                    
+            if hit:
+                return -10000  # Boss bắt được Jerry
         
         # Phạt ô bẫy
         trap_penalty = 0
@@ -152,8 +180,23 @@ class MinimaxAgent(BaseAgent):
             return self._evaluate(state), None
         
         boss_pos = self._get_boss_pos(state)
-        if boss_pos and state.jerry_pos == boss_pos:
-            return self._evaluate(state), None
+        boss_type = None
+        for eid, etype, epos, ehp in state.enemies:
+            if epos == boss_pos:
+                boss_type = etype
+                break
+                
+        if boss_pos:
+            hit = False
+            if boss_type in ['tom', 'spike']:
+                if state.jerry_pos in [boss_pos, (boss_pos[0]+1, boss_pos[1]), (boss_pos[0], boss_pos[1]+1), (boss_pos[0]+1, boss_pos[1]+1)]:
+                    hit = True
+            else:
+                if state.jerry_pos == boss_pos:
+                    hit = True
+                    
+            if hit:
+                return self._evaluate(state), None
         
         if is_max_turn:
             # MAX player (Jerry): Tìm action tối đa hóa score
@@ -178,7 +221,7 @@ class MinimaxAgent(BaseAgent):
             if boss_idx < 0 or not boss_pos:
                 return self._evaluate(state), None
             
-            boss_moves = self._get_valid_moves(boss_pos, state)
+            boss_moves = self._get_valid_moves(boss_pos, state, boss_type)
             
             for move in boss_moves:
                 new_state = self._apply_boss_move(state, boss_idx, move)

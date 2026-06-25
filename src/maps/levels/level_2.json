@@ -9,15 +9,15 @@
   },
   "tilesets": {
     "0": {"name": "sàn_gạch", "walkable": true, "cost": 1.0},
-    "1": {"name": "tường", "walkable": false, "cost": -1},
-    "2": {"name": "đồng_hồ", "walkable": false, "cost": -1},
-    "3": {"name": "ghế_sofa", "walkable": false, "cost": -1},
-    "4": {"name": "thảm_đỏ", "walkable": true, "cost": 2.0},
-    "5": {"name": "đàn_piano", "walkable": false, "cost": -1},
-    "6": {"name": "cây_cảnh", "walkable": false, "cost": -1},
-    "7": {"name": "lò_sưởi", "walkable": false, "cost": -1},
-    "8": {"name": "cầu_thang", "walkable": true, "cost": 1.5},
-    "9": {"name": "cửa_sổ", "walkable": false, "cost": -1}
+    "1": {"name": "living_wall", "walkable": false, "cost": -1},
+    "2": {"name": "wall_clock", "walkable": false, "cost": -1},
+    "3": {"name": "chair", "walkable": false, "cost": -1},
+    "4": {"name": "living_rug", "walkable": true, "cost": 2.0},
+    "5": {"name": "piano", "walkable": false, "cost": -1},
+    "6": {"name": "tree_botle", "walkable": false, "cost": -1},
+    "7": {"name": "stove_pipe", "walkable": false, "cost": -1},
+    "8": {"name": "stairs", "walkable": true, "cost": 1.5},
+    "9": {"name": "windows", "walkable": false, "cost": -1}
   },
   "layers": [
     {

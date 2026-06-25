@@ -10,10 +10,12 @@
   "tilesets": {
     "0": {"name": "sàn_caro", "walkable": true, "cost": 1.0},
     "1": {"name": "tường", "walkable": false, "cost": -1},
-    "2": {"name": "bàn_bếp", "walkable": false, "cost": -1},
-    "3": {"name": "tủ_bếp", "walkable": false, "cost": -1},
-    "4": {"name": "ghế", "walkable": false, "cost": -1},
-    "5": {"name": "bếp_lửa", "walkable": true, "cost": 3.0}
+    "2": {"name": "dining_table", "walkable": false, "cost": -1},
+    "3": {"name": "kitchen_cabinet", "walkable": false, "cost": -1},
+    "4": {"name": "fern_plant", "walkable": false, "cost": -1},
+    "5": {"name": "stove", "walkable": true, "cost": 3.0},
+    "6": {"name": "island_sink", "walkable": false, "cost": -1},
+    "7": {"name": "appliances", "walkable": false, "cost": -1}
   },
   "layers": [
     {
@@ -25,11 +27,11 @@
         [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1],
         [1, 2, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 3, 1],
         [1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 1],
-        [1, 0, 0, 0, 1, 2, 2, 2, 0, 0, 0, 1, 0, 0, 1],
+        [1, 0, 0, 0, 1, 6, 6, 2, 0, 0, 0, 1, 0, 0, 1],
         [1, 0, 0, 0, 0, 0, 0, 0, 5, 5, 0, 1, 0, 0, 1],
         [1, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 1, 1, 0, 1],
         [1, 0, 0, 1, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-        [1, 0, 0, 1, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        [1, 0, 0, 1, 7, 7, 0, 0, 0, 0, 0, 0, 0, 0, 1],
         [1, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 1, 0, 1],
         [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1],
         [1, 1, 0, 0, 0, 0, 0, 3, 3, 0, 0, 0, 1, 0, 1],

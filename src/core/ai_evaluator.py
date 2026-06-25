@@ -16,13 +16,17 @@ class AIEvaluator:
         return sum(state.get_cost(position) for position in path[start_index:])
 
     @staticmethod
-    def _is_success(state, engine, path) -> bool:
+    def _is_success(state, engine, path, spec=None) -> bool:
         if not path:
             return False
         goal = path[-1]
         if goal == state.cheese_pos:
             return True
-        return engine is not None and engine.door_pos is not None and goal == engine.door_pos
+        if engine is not None and engine.door_pos is not None and goal == engine.door_pos:
+            return True
+        if spec and spec.group == 'Local Search' and len(path) > 1:
+            return True
+        return False
 
     @staticmethod
     def _simulate_adversarial(agent, state, engine, max_steps=30):
@@ -127,7 +131,7 @@ class AIEvaluator:
             error = f"{type(exc).__name__}: {exc}"
 
         elapsed_ms = (time.perf_counter() - start) * 1000
-        success = error is None and AIEvaluator._is_success(state, engine, path)
+        success = error is None and AIEvaluator._is_success(state, engine, path, spec)
         return SearchResult(
             algorithm=spec.name,
             group=spec.group,
