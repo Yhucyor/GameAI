@@ -1,5 +1,6 @@
+﻿from dataclasses import replace
+
 import pygame
-from dataclasses import replace
 
 from core.action import Action
 from core.app_controller import AppController
@@ -54,12 +55,8 @@ def test_level_four_is_winnable_with_arrow_actions():
     actions = [
         Action.UP,
         Action.RIGHT,
-        Action.DOWN,
-        Action.UP,
         Action.RIGHT,
         Action.RIGHT,
-        Action.RIGHT,
-        Action.UP,
         Action.RIGHT,
         Action.RIGHT,
         Action.RIGHT,
@@ -67,6 +64,9 @@ def test_level_four_is_winnable_with_arrow_actions():
         Action.RIGHT,
         Action.RIGHT,
         Action.RIGHT,
+        Action.RIGHT,
+        Action.RIGHT,
+        Action.UP,
     ]
 
     for action in actions:

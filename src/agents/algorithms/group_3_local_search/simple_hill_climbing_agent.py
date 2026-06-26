@@ -1,116 +1,55 @@
-from agents.base_agent import BaseAgent # Kế thừa lớp trừu tượng Agent cơ sở
-from core.action import Action # Import định nghĩa các hành động (Enum)
+from agents.base_agent import BaseAgent
+from agents.search_utils import first_step_action, manhattan, neighbors_without_cat, pos_to_action
+
 
 class HillClimbingAgent(BaseAgent):
-    """
-    Đại diện cho Thuật toán Tìm kiếm Leo đồi Đơn giản - Simple Hill Climbing (SHC).
-    Thuật toán local search: Chọn ngay trạng thái kế cận đầu tiên TỐT HƠN trạng thái hiện tại.
-    """
-    
     def __init__(self, max_steps=1):
         self.max_steps = max_steps
-        # Khởi tạo danh sách ghi log các ô đã đi qua phục vụ Visualizer vẽ animation
         self._visited_log = []
-        # Lưu trữ đường đi hoàn chỉnh tìm được để file test UI có thể truy xuất
         self._current_path = []
 
     def get_action(self, state):
-        """Hàm chính được Engine gọi để lấy hành động tiếp theo của Chuột Jerry."""
-        self._visited_log = [] # Làm mới lại nhật ký duyệt đồ thị mỗi khi bắt đầu tìm
-        self._current_path = []
-        
-        # Gọi hàm nội bộ SHC để tìm đường (path)
-        path = self._shc(state)
-        self._current_path = path
-        
-        # Nếu path rỗng hoặc chỉ có 1 ô (đang đứng ở đích hoặc bị kẹt ở cực trị cục bộ), thì đứng yên
-        if not path or len(path) < 2:
-            return Action.STAY
-            
-        # Nước đi tiếp theo chính là phần tử thứ 2 trong danh sách đường đi
-        next_pos = path[1]
-        
-        # Chuyển đổi từ tọa độ vật lý sang Action Enum (UP/DOWN/LEFT/RIGHT)
-        return self._pos_to_action(state.jerry_pos, next_pos)
+        self._visited_log = []
+        self._current_path = self._shc(state)
+        return first_step_action(state.jerry_pos, self._current_path)
 
     def _manhattan_distance(self, pos1, pos2):
-        """Hàm Heuristic tính khoảng cách Manhattan giữa 2 tọa độ trên Grid."""
-        return abs(pos1[0] - pos2[0]) + abs(pos1[1] - pos2[1])
+        return manhattan(pos1, pos2)
 
     def _shc(self, state):
-        """Hàm cốt lõi triển khai thuật toán Simple Hill Climbing trên không gian Grid."""
-        start = state.jerry_pos
-        goal  = state.cheese_pos
-        
-        # Đường đi hiện tại khởi đầu chỉ chứa vị trí xuất phát của Jerry
-        current_path = [start]
-        current_pos = start
-        current_cost = self._manhattan_distance(current_pos, goal)
-        
-        # Ghi log ô xuất phát
-        self._visited_log.append(current_pos)
-        
-        # Kiểm tra nếu Jerry đang đứng ngay tại vị trí miếng Pho mát (Đích)
-        if current_pos == goal:
-            return current_path
+        current = state.jerry_pos
+        goal = state.cheese_pos
+        path = [current]
+        current_cost = self._manhattan_distance(current, goal)
+        self._visited_log.append(current)
 
-        steps = 0
-        while steps < self.max_steps:
-            steps += 1
+        for _ in range(self.max_steps):
+            if current == goal:
+                break
+
             best_neighbor = None
             best_cost = current_cost
-            
-            # Duyệt qua TẤT CẢ các ô kề cạnh (Steepest-Ascent Hill Climbing)
-            for neighbor in state.get_neighbors(current_pos):
-                # Kiểm tra tránh Mèo
-                if hasattr(state, 'cat_pos') and neighbor == state.cat_pos:
+            for neighbor in neighbors_without_cat(state, current):
+                if neighbor in path:
                     continue
-                
-                # Tránh đi lặp lại các ô đã nằm trong chuỗi đường đi hiện tại
-                if neighbor in current_path:
-                    continue
-                    
-                # Ghi log các hàng xóm đang được đánh giá để tạo hiệu ứng "chớp chớp" dò đường
                 self._visited_log.append(neighbor)
-                    
-                # Tính chi phí (khoảng cách tới đích) của ô kề cận
                 neighbor_cost = self._manhattan_distance(neighbor, goal)
-                
-                # Cập nhật nếu tìm thấy hàng xóm tốt hơn
                 if neighbor_cost < best_cost:
-                    best_cost = neighbor_cost
                     best_neighbor = neighbor
-                    
-            # Nếu tìm được hàng xóm tốt hơn, di chuyển tới đó
-            if best_neighbor is not None:
-                current_pos = best_neighbor
-                current_cost = best_cost
-                current_path.append(current_pos)
-                
-                # Ghi nhận ô được chọn
-                self._visited_log.append(current_pos)
-                
-                if current_pos == goal:
-                    return current_path
-            else:
-                # Bị kẹt ở Cực trị cục bộ
-                break
-                
-        return current_path
+                    best_cost = neighbor_cost
 
-    def _pos_to_action(self, pos, next_pos):
-        """Hàm tiện ích: Dịch tọa độ chênh lệch thành hướng di chuyển Action Enum."""
-        dr = next_pos[0] - pos[0]
-        dc = next_pos[1] - pos[1]
-        
-        mapping = {
-            (-1, 0): Action.UP, 
-            (1, 0): Action.DOWN,
-            (0, -1): Action.LEFT, 
-            (0, 1): Action.RIGHT
-        }
-        return mapping.get((dr, dc), Action.STAY)
+            if best_neighbor is None:
+                candidates = [n for n in neighbors_without_cat(state, current) if n not in path]
+                if not candidates:
+                    break
+                best_neighbor = min(candidates, key=lambda pos: (self._manhattan_distance(pos, goal), pos))
+                best_cost = self._manhattan_distance(best_neighbor, goal)
 
-    def get_visited_log(self):
-        """Getter trả về lịch sử duyệt (chỉ dùng cho mục đích vẽ Visualizer)."""
-        return self._visited_log
+            current = best_neighbor
+            current_cost = best_cost
+            path.append(current)
+            self._visited_log.append(current)
+
+        return path
+
+    _pos_to_action = staticmethod(pos_to_action)

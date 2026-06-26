@@ -349,27 +349,56 @@ class AppController:
         self.renderer.screen.blit(nodes_surf, (20, 65))
         self.renderer.screen.blit(path_surf, (20, 90))
 
+    def _is_followable_ai_result(self, result):
+        path = list(result.path)
+        if result.success and path:
+            return True
+        if self.selected_level != 3 or result.group != "Local Search" or len(path) < 2:
+            return False
+        if self.engine is None or path[0] != self.engine.state.jerry_pos:
+            return False
+        return path[1] in self.engine.state.get_neighbors(self.engine.state.jerry_pos)
+
+    def _store_ai_result(self, result):
+        followable = self._is_followable_ai_result(result)
+        self.ai_path = list(result.path) if followable else None
+        if followable:
+            self.auto_follow_index = 0
+        return followable
+
+    @staticmethod
+    def _action_toward(current_pos, target_pos):
+        row_diff = target_pos[0] - current_pos[0]
+        col_diff = target_pos[1] - current_pos[1]
+        if row_diff < 0:
+            return Action.UP
+        if row_diff > 0:
+            return Action.DOWN
+        if col_diff < 0:
+            return Action.LEFT
+        if col_diff > 0:
+            return Action.RIGHT
+        return Action.STAY
+
+
     def _recalculate_ai_path_silently(self):
         algo_name_to_use = self.selected_algo_name
         if not algo_name_to_use:
             algos = self.level_algos.get(self.selected_level, [])
             algo_name_to_use = algos[0] if algos else None
-        
+
         if not algo_name_to_use:
             return
-        
+
         result = AIEvaluator.run(algo_name_to_use, self.engine.state, self.engine)
         algo_name, path, visited_log, success = result
-        if success and path:
-            self.ai_path = path
-            if getattr(self, 'auto_follow_enabled', False):
-                self.auto_follow_index = 0
+        followable = self._store_ai_result(result)
+        if followable:
             if getattr(self, 'ai_anim', None) and self.ai_anim['active']:
                 self.ai_anim['path'] = path
                 self.ai_anim['algo_name'] = algo_name
-                self.ai_anim['success'] = success
+                self.ai_anim['success'] = followable
         else:
-            self.ai_path = None
             if getattr(self, 'auto_follow_enabled', False):
                 self.auto_follow_enabled = False
                 if getattr(self, 'renderer', None):
@@ -381,47 +410,43 @@ class AppController:
     def _trigger_ai_search_with_anim(self, instant=False):
         if self.engine and (self.engine.state.is_win() or self.engine.state.is_lose()):
             return
-        
-        # Chạy thuật toán được chọn (thay vì chạy hết rồi chọn tốt nhất)
+
         algo_name_to_use = self.selected_algo_name
         if not algo_name_to_use:
             algos = self.level_algos.get(self.selected_level, [])
             algo_name_to_use = algos[0] if algos else None
-        
+
         if not algo_name_to_use:
             return
-        
+
         result = AIEvaluator.run(algo_name_to_use, self.engine.state, self.engine)
         algo_name, path, visited_log, success = result
-        
-        # Cập nhật thống kê AI lên renderer
+        followable = self._store_ai_result(result)
+        display_success = success or followable
+
         if self.renderer:
             self.renderer.update_ai_stats(
                 nodes_visited=len(visited_log),
                 path_length=len(path) if path else 0,
                 time_taken=result.elapsed_ms / 1000.0,
-                success=success
+                success=display_success
             )
-        
-        self.ai_path = path if success else None
+
         self.ai_anim = {
             'active': True,
             'visited_log': visited_log,
             'path': path,
-            'success': success,
+            'success': display_success,
             'algo_name': algo_name,
             'idx': len(visited_log) if instant else 0,
             'drawn_visited': visited_log.copy() if instant else [],
             'status': "FINISHED" if instant else "SCANNING",
             'sound_triggered': False
         }
-        if success and path:
-            self.auto_follow_index = 0
-        else:
-            if getattr(self, 'auto_follow_enabled', False):
-                self.auto_follow_enabled = False
-                if getattr(self, 'renderer', None):
-                    self.renderer.set_auto_mode_status("")
+        if not followable and getattr(self, 'auto_follow_enabled', False):
+            self.auto_follow_enabled = False
+            if getattr(self, 'renderer', None):
+                self.renderer.set_auto_mode_status("")
 
     def _should_advance_turn(self, action: Action) -> bool:
         if self.selected_level != 6:
@@ -501,10 +526,13 @@ class AppController:
                                     print(f"[Auto] Đã đến vị trí {current_pos}, chuyển sang index={self.auto_follow_index}")
                             
                             if self.auto_follow_index >= len(self.ai_path):
-                                print("[Auto] Đã hoàn thành bước đi hiện tại!")
-                                self.auto_follow_enabled = False
-                                if self.renderer:
-                                    self.renderer.set_auto_mode_status("")
+                                print("[Auto] Đã hoàn thành bước cục bộ hiện tại!")
+                                if self.selected_level == 3 and not self.engine.state.is_win():
+                                    self._trigger_ai_search_with_anim()
+                                else:
+                                    self.auto_follow_enabled = False
+                                    if self.renderer:
+                                        self.renderer.set_auto_mode_status("")
                             else:
                                 target_pos = self.ai_path[self.auto_follow_index]
                                 row_diff = target_pos[0] - current_pos[0]
@@ -522,15 +550,7 @@ class AppController:
                                     elif row_diff > 0:
                                         action = Action.STAY
                                 else:
-                                    # Ưu tiên di chuyển theo hàng trước cho các Map khác
-                                    if row_diff < 0:
-                                        action = Action.UP
-                                    elif row_diff > 0:
-                                        action = Action.DOWN
-                                    elif col_diff < 0:
-                                        action = Action.LEFT
-                                    elif col_diff > 0:
-                                        action = Action.RIGHT
+                                    action = self._action_toward(current_pos, target_pos)
                                 
                                 print(f"[Auto] Di chuyển: current={current_pos}, target={target_pos}, action={action}")
                     else:
@@ -790,31 +810,27 @@ class AppController:
     def run_ai_visualization_loop(self, clock):
         algos = self.level_algos.get(self.selected_level, [])
         state = self.engine.state
-        
-        # Gọi AIEvaluator để chấm điểm và tìm đường đi tốt nhất
-        algo_name, path, visited_log, success = AIEvaluator.evaluate(algos, state, self.engine)
-        
-        # Lưu path tìm được để dùng cho F4
-        if success and path:
-            self.ai_path = path
-            print(f"[AI] Đã tìm thấy đường đi với {len(path)} bước. Nhấn F4 để Jerry tự động đi theo.")
+
+        result = AIEvaluator.evaluate(algos, state, self.engine)
+        algo_name, path, visited_log, success = result
+        followable = self._store_ai_result(result)
+        display_success = success or followable
+
+        if followable:
+            print(f"[AI] Đã tìm thấy bước đi với {len(path)} ô. Nhấn F4 để Jerry tự động đi tiếp.")
         else:
-            self.ai_path = None
-            print("[AI] Không tìm thấy đường đi.")
-        
-        # Cập nhật thống kê AI lên renderer
+            print("[AI] Không tìm thấy bước đi.")
+
         if self.renderer:
             self.renderer.update_ai_stats(
                 nodes_visited=len(visited_log),
                 path_length=len(path) if path else 0,
                 time_taken=0.0,
-                success=success
+                success=display_success
             )
 
         from ui.visualizer import Visualizer
         visualizer = Visualizer(self.renderer)
-        visualizer.animate_search(state, visited_log, path, algo_name, success, clock)
+        visualizer.animate_search(state, visited_log, path, algo_name, display_success, clock)
 
-        # Quay về PLAYING_MANUAL để người chơi có thể dùng F4
         self.state = "PLAYING_MANUAL"
-

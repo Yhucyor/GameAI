@@ -1,3 +1,5 @@
+﻿from dataclasses import replace
+
 from core.action import Action
 from core.ai_evaluator import AIEvaluator
 from core.environment import nondeterministic_outcomes
@@ -43,12 +45,14 @@ def test_level_four_exposes_fog_and_local_observation():
 def test_seeded_wind_can_block_or_allow_the_same_horizontal_move():
     blocked_engine = GameEngine('src/maps/levels/level_4.json', seed=1)
     moved_engine = GameEngine('src/maps/levels/level_4.json', seed=0)
+    blocked_engine.state = replace(blocked_engine.state, jerry_pos=(11, 5), jerry_velocity_y=0)
+    moved_engine.state = replace(moved_engine.state, jerry_pos=(11, 5), jerry_velocity_y=0)
 
     blocked = blocked_engine.step(Action.RIGHT)
     moved = moved_engine.step(Action.RIGHT)
 
-    assert blocked.jerry_pos == (11, 2)
-    assert moved.jerry_pos == (11, 3)
+    assert blocked.jerry_pos == (11, 5)
+    assert moved.jerry_pos == (11, 6)
 
 
 def test_wind_transition_model_contains_move_and_stay_outcomes():
