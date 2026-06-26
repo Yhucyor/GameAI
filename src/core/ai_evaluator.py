@@ -39,6 +39,7 @@ class AIEvaluator:
         from core.action import Action
         
         path = [state.jerry_pos]
+        history_states = [state]
         current_state = state
         
         for step in range(max_steps):
@@ -79,13 +80,14 @@ class AIEvaluator:
             current_state = current_state.apply_enemies_state(tuple(new_enemies))
             
             path.append(current_state.jerry_pos)
+            history_states.append(current_state)
             
             # Kiểm tra va chạm boss
             for (eid, etype, epos, ehp) in current_state.enemies:
                 if etype in ['vacuum_boss', 'enemy_adversarial', 'tom'] and BossLogic.hits_jerry(current_state, etype, epos):
-                    return path  # Bị bắt
+                    return path, history_states  # Bị bắt
         
-        return path
+        return path, history_states
 
     @staticmethod
     def run(algo_name: str, state, engine=None, seed=0) -> SearchResult:
@@ -93,6 +95,7 @@ class AIEvaluator:
         start = time.perf_counter()
         path = []
         visited = []
+        history_states = None
         error = None
 
         try:
@@ -104,7 +107,7 @@ class AIEvaluator:
                 agent.set_spike_patrol_path(engine.spike_patrol_path)
 
             if spec.group == 'Adversarial Search':
-                path = AIEvaluator._simulate_adversarial(agent, state, engine, max_steps=30)
+                path, history_states = AIEvaluator._simulate_adversarial(agent, state, engine, max_steps=30)
             elif spec.search_method:
                 path = getattr(agent, spec.search_method)(state) or []
             else:
@@ -130,6 +133,7 @@ class AIEvaluator:
             elapsed_ms=elapsed_ms,
             path_cost=AIEvaluator._path_cost(state, path),
             error=error,
+            history_states=tuple(history_states) if history_states else None
         )
 
     @staticmethod

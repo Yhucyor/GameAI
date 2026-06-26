@@ -628,7 +628,7 @@ class Renderer:
                     pygame.draw.rect(self.screen, (220, 40, 40), (bar_x, bar_y, fill_w, 12))
                     pygame.draw.rect(self.screen, (255, 80, 80), (bar_x, bar_y, bar_w, 12), 1)
 
-    def draw_left_panel(self, state: GameState):
+    def draw_left_panel(self, state, is_benchmark=False):
         """Vẽ bảng thông tin bên trái với thông tin game, điều khiển AI và hướng dẫn."""
         panel_width = self.left_panel_width
         panel_height = self.window_height
@@ -735,34 +735,56 @@ class Renderer:
             y_offset += 22
         
         # Thống kê AI (nếu có)
-        if self.ai_stats['success'] or self.ai_stats['nodes_visited'] > 0:
+        if is_benchmark and hasattr(self, 'ai_stats') and ('status' in self.ai_stats or self.ai_stats['nodes_visited'] > 0 or self.ai_stats['success'] or self.ai_stats.get('status') == 'STUCK'):
             y_offset += 3
-            stats_title = self.font_panel_small.render("Thong ke:", True, (180, 180, 190))
+            stats_title = self.font_panel_small.render("Thong ke AI:", True, (0, 229, 255))
             self.screen.blit(stats_title, (padding_x + 5, y_offset))
+            y_offset += 16
+            
+            # Thuật toán đang chạy
+            algo_val = getattr(self, 'selected_algorithm', 'Unknown')
+            algo_text = self.font_panel_small.render(f"Thuat toan: {algo_val}", True, (255, 193, 7))
+            self.screen.blit(algo_text, (padding_x + 10, y_offset))
             y_offset += 14
             
+            # Nhóm thuật toán
+            if self.ai_stats.get('group'):
+                group_val = self.ai_stats['group']
+                group_text = self.font_panel_small.render(f"Nhom: {group_val}", True, (255, 193, 7))
+                self.screen.blit(group_text, (padding_x + 10, y_offset))
+                y_offset += 14
+            
+            # Trạng thái
+            status_val = self.ai_stats.get('status', 'FINISHED' if self.ai_stats.get('success') else 'UNKNOWN')
+            status_color = (100, 255, 100) if status_val == "FINISHED" else ((255, 64, 129) if status_val == "STUCK" else (255, 193, 7))
+            status_text = self.font_panel_small.render(f"Trang thai: {status_val}", True, status_color)
+            self.screen.blit(status_text, (padding_x + 10, y_offset))
+            y_offset += 14
+
             # Số nút đã duyệt
-            nodes_text = self.font_panel_small.render(f"Nut duyet: {self.ai_stats['nodes_visited']}", True, (150, 150, 160))
+            nodes_val = self.ai_stats.get('nodes_visited_str', self.ai_stats.get('nodes_visited', 0))
+            nodes_text = self.font_panel_small.render(f"Nut duyet: {nodes_val}", True, (150, 150, 160))
             self.screen.blit(nodes_text, (padding_x + 10, y_offset))
-            y_offset += 12
+            y_offset += 14
             
             # Độ dài đường
-            path_text = self.font_panel_small.render(f"Do dai: {self.ai_stats['path_length']}", True, (150, 150, 160))
+            path_val = self.ai_stats.get('path_length_str', self.ai_stats.get('path_length', 'N/A') if self.ai_stats.get('success') else 'N/A')
+            path_text = self.font_panel_small.render(f"Do dai path: {path_val}", True, (150, 150, 160))
             self.screen.blit(path_text, (padding_x + 10, y_offset))
-            y_offset += 12
+            y_offset += 14
             
             # Thời gian
             time_text = self.font_panel_small.render(f"Thoi gian: {self.ai_stats['time_taken']:.2f}s", True, (150, 150, 160))
             self.screen.blit(time_text, (padding_x + 10, y_offset))
-            y_offset += 12
+            y_offset += 14
             
-            # Kết quả
+            # Kết quả chung
             if self.ai_stats['success']:
                 result_text = self.font_panel_small.render("Ket qua: THANH CONG", True, (100, 255, 100))
             else:
-                result_text = self.font_panel_small.render("Ket qua: CHUA XONG", True, (255, 200, 100))
+                result_text = self.font_panel_small.render("Ket qua: THAT BAI", True, (255, 64, 129))
             self.screen.blit(result_text, (padding_x + 10, y_offset))
-            y_offset += 15
+            y_offset += 18
         
         y_offset += 12
         pygame.draw.line(self.screen, (60, 60, 70), (padding_x, y_offset), (panel_width - padding_x, y_offset), 1)

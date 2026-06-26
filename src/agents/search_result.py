@@ -17,6 +17,7 @@ class SearchResult:
     elapsed_ms: float = 0.0
     path_cost: float = 0.0
     error: Optional[str] = None
+    history_states: Optional[tuple] = None
 
     def __iter__(self) -> Iterator:
         """Keep the legacy four-value unpacking API used by the visualizer."""

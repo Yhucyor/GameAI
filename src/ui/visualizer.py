@@ -22,7 +22,7 @@ class Visualizer:
         # Đảm bảo đã init pygame font từ trước
         self.font_info = pygame.font.SysFont("Courier New", 16, bold=True)
         
-    def animate_search(self, state, visited_log: list, path: list, algo_name: str, success: bool, clock, auto_close=False):
+    def animate_search(self, state, visited_log: list, path: list, algo_name: str, success: bool, clock, auto_close=False, time_ms: float = 0.0, history_states=None, algo_group: str = ""):
         speed = 0.05
         drawn_visited = []
         is_running = True
@@ -32,6 +32,8 @@ class Visualizer:
         sound_triggered = False
         finished_frames = 0
         max_finished_frames = 60  # 2 giây ở 30 FPS
+        if history_states:
+            max_finished_frames = len(history_states) * 6 + 30 # Chờ hết animation + 1s
 
         while is_running:
             # Ngăn lỗi chia cho 0 khi speed quá nhỏ
@@ -51,7 +53,10 @@ class Visualizer:
                         speed = speed + 0.01
                     elif event.key == pygame.K_SPACE:
                         speed = 0.0
-
+                    elif event.key == pygame.K_s:
+                        idx = len(visited_log)
+                        status = "FINISHED" if success else "STUCK"
+                        finished_frames = max_finished_frames  # Bỏ qua luôn thời gian chờ 2s cuối
             if status == "SCANNING":
                 if idx < len(visited_log):
                     pos = visited_log[idx]
@@ -65,7 +70,14 @@ class Visualizer:
                     status = "FINISHED" if success else "STUCK"
 
             # 1. Vẽ nền map và các ô đã thăm
-            self.renderer.draw_state(state, flip=False)
+            current_draw_state = state
+            if history_states and status in ["FINISHED", "STUCK"]:
+                frame_idx = finished_frames // 6  # 6 frames per step (0.2s)
+                if frame_idx >= len(history_states):
+                    frame_idx = len(history_states) - 1
+                current_draw_state = history_states[frame_idx]
+            
+            self.renderer.draw_state(current_draw_state, flip=False)
             self.renderer.draw_visited_cells(drawn_visited, flip=False)
             
             # 2. Vẽ đường đi nếu hoàn thành
@@ -85,35 +97,35 @@ class Visualizer:
                     if finished_frames >= max_finished_frames:
                         is_running = False
 
-            # 3. Vẽ bảng Stats Panel
-            panel_rect = pygame.Rect(10, 10, 360, 120)
-            panel_surf = pygame.Surface((panel_rect.width, panel_rect.height), pygame.SRCALPHA)
-            panel_surf.fill((20, 18, 32, 210))
-            self.renderer.screen.blit(panel_surf, panel_rect.topleft)
-            pygame.draw.rect(self.renderer.screen, COLORS['title'], panel_rect, 2, border_radius=5)
-
-            algo_surf = self.font_info.render(f"Thuật Toán: {algo_name}", True, COLORS['title'])
-            status_color = (100, 255, 100) if status == "FINISHED" else ((255, 64, 129) if status == "STUCK" else (0, 229, 255))
-            status_surf = self.font_info.render(f"Trạng Thái: {status}", True, status_color)
-            nodes_surf = self.font_info.render(f"Ô đã quét: {len(drawn_visited)} / {len(visited_log)}", True, COLORS['text'])
-            path_len_str = str(len(path)) if success else "N/A"
-            path_surf = self.font_info.render(f"Độ dài đường đi: {path_len_str}", True, COLORS['text'])
+            # 3. Update Renderer Stats (in left panel)
+            self.renderer.selected_algorithm = algo_name
+            self.renderer.ai_stats = {
+                'nodes_visited': len(drawn_visited) if status == "SCANNING" else len(visited_log),
+                'nodes_visited_str': f"{len(drawn_visited)} / {len(visited_log)}",
+                'path_length': len(path) if success else 0,
+                'path_length_str': f"{len(path)} / {len(path)}" if status in ["FINISHED", "STUCK"] and success else f"0 / {len(path) if path else 0}",
+                'time_taken': time_ms / 1000.0,
+                'success': success,
+                'status': status,
+                'group': algo_group
+            }
             
-            self.renderer.screen.blit(algo_surf, (20, 15))
-            self.renderer.screen.blit(status_surf, (20, 40))
-            self.renderer.screen.blit(nodes_surf, (20, 65))
-            self.renderer.screen.blit(path_surf, (20, 90))
-
             # 4. Vẽ thanh hướng dẫn phím bấm
-            instr_rect = pygame.Rect(10, self.renderer.grid_size * self.renderer.cell_size - 40, self.renderer.grid_size * self.renderer.cell_size - 20, 30)
+            ox = self.renderer.left_panel_width
+            instr_w = self.renderer.window_width - self.renderer.left_panel_width - 20
+            instr_rect = pygame.Rect(ox + 10, self.renderer.window_height - 40, instr_w, 30)
             instr_surf = pygame.Surface((instr_rect.width, instr_rect.height), pygame.SRCALPHA)
             instr_surf.fill((20, 18, 32, 210))
             self.renderer.screen.blit(instr_surf, instr_rect.topleft)
             pygame.draw.rect(self.renderer.screen, COLORS['text_dim'], instr_rect, 1, border_radius=5)
             
-            hint_str = "UP: Tăng tốc | DOWN: Giảm tốc | SPACE: Nhảy nhanh | ESC: Thoát"
+            hint_str = "UP/DOWN: Tốc độ | SPACE: Tối đa | S: Bỏ qua (Skip) | ESC: Thoát"
             hint_surf = self.font_info.render(hint_str, True, COLORS['text'])
             self.renderer.screen.blit(hint_surf, hint_surf.get_rect(center=instr_rect.center))
+            
+            # 5. Vẽ Left Panel (bên trái)
+            self.renderer.available_algos = ["Thuật toán Benchmark"]
+            self.renderer.draw_left_panel(state, is_benchmark=True)
 
             pygame.display.flip()
             
