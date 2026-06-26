@@ -1,6 +1,7 @@
 from dataclasses import replace
 
 from core.action import Action
+from core.app_controller import AppController
 from core.game_engine import GameEngine
 
 
@@ -75,3 +76,37 @@ def test_level_three_has_a_playable_winning_sequence():
 
     assert engine.state.is_win()
     assert not engine.state.is_lose()
+
+def _make_level_three_auto_controller(algo_name):
+    controller = AppController.__new__(AppController)
+    controller.engine = GameEngine('src/maps/levels/level_3.json')
+    controller.selected_level = 3
+    controller.selected_algo_name = algo_name
+    controller.level_algos = {3: ['Hill Climbing', 'Simulated Annealing', 'Local Beam Search']}
+    controller.renderer = None
+    controller.ai_path = None
+    controller.auto_follow_enabled = True
+    controller.auto_follow_index = 0
+    controller.ai_anim = None
+    return controller
+
+
+def test_level_three_local_search_auto_follow_uses_algorithm_step():
+    for algo_name in ('Hill Climbing', 'Simulated Annealing', 'Local Beam Search'):
+        controller = _make_level_three_auto_controller(algo_name)
+
+        for _ in range(30):
+            controller._trigger_ai_search_with_anim(instant=True)
+            assert controller.ai_path and len(controller.ai_path) >= 2, algo_name
+
+            current = controller.engine.state.jerry_pos
+            target = controller.ai_path[1]
+            action = controller._action_toward(current, target)
+            assert action != Action.STAY, algo_name
+
+            state = controller.engine.step(action, apply_scroll=True)
+            if state.is_win() or state.is_lose():
+                break
+            assert state.jerry_pos == (target[0] + 1, target[1]), algo_name
+
+        assert controller.engine.state.turn > 0, algo_name

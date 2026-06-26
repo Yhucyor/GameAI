@@ -1,299 +1,268 @@
-import os
+﻿import os
 import random
 from dataclasses import replace
-from maps.map_loader import GameMap
-from core.game_state import GameState
+
 from core.action import Action
 from core.boss_logic import BossLogic
+from core.environment import ACTION_DELTAS
+from core.game_state import GameState
+from maps.map_loader import GameMap
+
+
+ENEMY_TYPES = {"tom", "spike", "vacuum_boss", "enemy_adversarial"}
+CHASER_TYPES = {"tom", "vacuum_boss", "enemy_adversarial"}
+TWO_BY_TWO_TYPES = {"tom", "spike"}
+
 
 class GameEngine:
-    """
-    Game Engine - Trái tim xử lý luồng (Core Loop) của toàn bộ trò chơi.
-    
-    Lớp này chịu trách nhiệm:
-    - Nạp dữ liệu màn chơi (Parse map JSON).
-    - Tạo và quản lý đối tượng `GameState` khởi tạo ban đầu.
-    - Xử lý hệ thống chiến đấu theo lượt (Turn-based Combat) bao gồm: Di chuyển, va chạm, tính máu (HP).
-    - Điều hướng chuyển cảnh khi đi qua cửa (Door/Gate).
-    """
     def __init__(self, map_file: str, seed: int = 0, enable_wind: bool = True):
-        """
-        Khởi tạo Engine với đường dẫn map đầu tiên.
-        
-        Tham số:
-            map_file (str): Đường dẫn tuyệt đối hoặc tương đối tới file JSON của map.
-        """
         self.map_dir = os.path.dirname(os.path.abspath(map_file))
         self._rng = random.Random(seed)
         self.enable_wind = enable_wind
         self.door_pos = None
         self.door_target = None
+        self.spike_patrol_path = []
         self.load_level(map_file)
 
     def load_level(self, map_file: str):
         self.current_map_file = map_file
         self.game_map = GameMap(map_file)
-        
-        jerry_entities = self.game_map.get_entity_by_type('jerry')
-        cheese_entities = self.game_map.get_entity_by_type('cheese')
-        door_entities = self.game_map.get_entity_by_type('door')
+        offset_y = self._initial_scroll_offset()
 
-        is_scrolling = bool(self.game_map.env_params.get('scrolling_speed'))
-        offset_y = 0
-        if is_scrolling:
-            viewport_size = min(15, self.game_map.height)
-            desired_row = max(0, viewport_size - 2)
-            max_offset = max(0, self.game_map.height - viewport_size)
-            offset_y = min(max(0, jerry_entities[0].y - desired_row), max_offset)
-        
-        jerry_pos = (jerry_entities[0].y - offset_y, jerry_entities[0].x) if jerry_entities else (0, 0)
-        cheese_pos = (cheese_entities[0].y - offset_y, cheese_entities[0].x) if cheese_entities else (0, 0)
-        
-        self.door_pos = (door_entities[0].y - offset_y, door_entities[0].x) if door_entities else None
-        self.door_target = door_entities[0].properties.get("target_map") if door_entities else None
-        
-        # Parse Kẻ thù
-        enemies_list = []
-        for e in self.game_map.entities:
-            if e.type in ['tom', 'spike', 'vacuum_boss', 'enemy_adversarial']:
-                hp = e.properties.get('hp', 3) # Mặc định 3 máu
-                enemies_list.append((e.id, e.type, (e.y - offset_y, e.x), hp))
-        enemies_tuple = tuple(enemies_list)
+        jerry = self._first_entity("jerry")
+        cheese = self._first_entity("cheese")
+        door = self._first_entity("door")
+        self.door_pos = self._entity_pos(door, offset_y) if door else None
+        self.door_target = door.properties.get("target_map") if door else None
+        self.spike_patrol_path = self._load_spike_patrol_path()
 
-        fog_cells = set()
-        for zone in self.game_map.zones if isinstance(self.game_map.zones, list) else []:
-            if isinstance(zone, dict) and zone.get('type') == 'fog_of_war':
-                fog_cells.update(tuple(point) for point in zone.get('area', []))
-
-        # Parse Spike patrol path from zones
-        self.spike_patrol_path = []
-        if hasattr(self.game_map, 'zones'):
-            zones = self.game_map.zones
-            spike_patrol_path_raw = []
-            if isinstance(zones, dict):
-                spike_patrol_path_raw = zones.get("spike_patrol_path", [])
-            elif isinstance(zones, list):
-                for zone in zones:
-                    if (isinstance(zone, dict)
-                            and zone.get("type", zone.get("name")) == "spike_patrol_path"):
-                        spike_patrol_path_raw = zone.get("path", [])
-                        break
-            # Convert [x, y] to (y, x) row-col tuples
-            self.spike_patrol_path = [(p[1], p[0]) for p in spike_patrol_path_raw]
-
-        state_grid_size = 15 if is_scrolling else max(
-            self.game_map.width, self.game_map.height
+        state_grid_size = 15 if self._is_scrolling_level() else max(self.game_map.width, self.game_map.height)
+        walls, costs = self._visible_tiles(offset_y, state_grid_size)
+        fog_cells = self._load_fog_cells()
+        enemies = tuple(
+            (entity.id, entity.type, self._entity_pos(entity, offset_y), entity.properties.get("hp", 3))
+            for entity in self.game_map.entities
+            if entity.type in ENEMY_TYPES
         )
+
+        self.state = GameState(
+            jerry_pos=self._entity_pos(jerry, offset_y),
+            jerry_hp=3,
+            jerry_max_hp=3,
+            jerry_stunned_turns=0,
+            enemies=enemies,
+            walls=frozenset(walls),
+            cheese_pos=self._entity_pos(cheese, offset_y),
+            grid_size=state_grid_size,
+            costs=costs,
+            fog_cells=frozenset(fog_cells),
+            vision_radius=int(self.game_map.env_params.get("vision_radius", 2)),
+        )
+        self.game_over = self.state.is_win() or self.state.is_lose()
+
+    def _first_entity(self, entity_type: str):
+        entities = self.game_map.get_entity_by_type(entity_type)
+        return entities[0] if entities else None
+
+    @staticmethod
+    def _entity_pos(entity, offset_y: int):
+        return (entity.y - offset_y, entity.x) if entity else (0, 0)
+
+    def _is_scrolling_level(self) -> bool:
+        return bool(self.game_map.env_params.get("scrolling_speed"))
+
+    def _is_platformer_level(self) -> bool:
+        return bool(self.game_map.env_params.get("gravity"))
+
+    def _initial_scroll_offset(self) -> int:
+        if not self._is_scrolling_level():
+            return 0
+        jerry = self._first_entity("jerry")
+        viewport_size = min(15, self.game_map.height)
+        desired_row = max(0, viewport_size - 2)
+        max_offset = max(0, self.game_map.height - viewport_size)
+        return min(max(0, jerry.y - desired_row), max_offset)
+
+    def _visible_tiles(self, offset_y: int, grid_size: int):
         walls = set()
         costs = {}
         for y, row in enumerate(self.game_map.grid):
             actual_y = y - offset_y
+            if not 0 <= actual_y < grid_size:
+                continue
             for x, tile in enumerate(row):
-                if not (0 <= actual_y < state_grid_size):
-                    continue
+                pos = (actual_y, x)
                 if not tile.walkable:
-                    walls.add((actual_y, x))
-                costs[(actual_y, x)] = tile.cost
-                
-        self.state = GameState(
-            jerry_pos=jerry_pos,
-            jerry_hp=3,           # Khởi tạo 3 máu
-            jerry_max_hp=3,
-            jerry_stunned_turns=0,
-            enemies=enemies_tuple,
-            walls=frozenset(walls),
-            cheese_pos=cheese_pos,
-            grid_size=state_grid_size,
-            costs=costs,
-            fog_cells=frozenset(fog_cells),
-            vision_radius=int(self.game_map.env_params.get('vision_radius', 2)),
-        )
-        self.game_over = self.state.is_win() or self.state.is_lose()
+                    walls.add(pos)
+                costs[pos] = tile.cost
+        return walls, costs
+
+    def _load_fog_cells(self):
+        cells = set()
+        if not isinstance(self.game_map.zones, list):
+            return cells
+        for zone in self.game_map.zones:
+            if isinstance(zone, dict) and zone.get("type") == "fog_of_war":
+                cells.update(tuple(point) for point in zone.get("area", []))
+        return cells
+
+    def _load_spike_patrol_path(self):
+        zones = self.game_map.zones
+        raw_path = []
+        if isinstance(zones, dict):
+            raw_path = zones.get("spike_patrol_path", [])
+        elif isinstance(zones, list):
+            raw_path = next(
+                (
+                    zone.get("path", [])
+                    for zone in zones
+                    if isinstance(zone, dict)
+                    and zone.get("type", zone.get("name")) == "spike_patrol_path"
+                ),
+                [],
+            )
+        return [(point[1], point[0]) for point in raw_path]
 
     def step(self, action: Action, apply_scroll: bool = False) -> GameState:
-        """
-        Thực thi một Lượt chơi (Turn) dựa trên hành động do Người chơi / AI truyền vào.
-        
-        Đây là luồng xử lý chính bao gồm 3 Giai đoạn:
-        1. Giai đoạn của Jerry: Tính toán hướng di chuyển, cập nhật thời gian Stun.
-        2. Giai đoạn Va chạm: Kiểm tra xem Jerry có đâm sầm vào Kẻ thù không (Trừ HP, gây Stun).
-        3. Giai đoạn của Kẻ thù: Tính toán AI di chuyển cho Kẻ thù (Tuần tra / Rượt đuổi).
-        
-        Tham số:
-            action (Action): Hướng di chuyển mong muốn (UP, DOWN, LEFT, RIGHT, STAY).
-            apply_scroll (bool): Chỉ bật ở auto-tick của level scrolling.
-        """
         state = self.state
         if state.is_win() or state.is_lose():
             self.game_over = True
             return state
 
-        # ================================
-        # 1. JERRY'S TURN
-        # ================================
-        jerry_pos = state.jerry_pos
-        hp_change = 0
-        stun_change = 0
-        
-        if state.jerry_stunned_turns > 0:
-            # Jerry đang bị choáng (bất động), lướt qua turn
-            stun_change = -1
-            eff_action = Action.STAY
+        effective_action, stun_change = self._effective_action(state, action)
+        if self._is_platformer_level():
+            state = self._step_platformer(state, effective_action, stun_change)
         else:
-            eff_action = action
+            state = self._step_grid(state, effective_action, stun_change)
 
-        is_level_4 = bool(self.game_map.env_params.get('gravity'))
+        state = self._apply_trap_damage(state)
+        state = self._handle_jerry_enemy_collision(state)
+        state = self._move_enemies(state)
 
-        if (is_level_4 and self.enable_wind
-                and eff_action in (Action.LEFT, Action.RIGHT)):
-            wind_chance = float(self.game_map.env_params.get('wind_chance', 0.0))
-            if self._rng.random() < wind_chance:
-                eff_action = Action.STAY
-        
-        if is_level_4:
-            jr, jc = jerry_pos
-            vy = getattr(state, 'jerry_velocity_y', 0)
-
-            # Store horizontal movement direction
-            horizontal_move = Action.STAY
-            
-            if eff_action == Action.UP:
-                eff_action = Action.JUMP
-            elif eff_action == Action.DOWN:
-                # Fast-fall khi đang ở trên không; nếu đang đứng trên nền thì giữ nguyên.
-                vy = max(vy, 1)
-                eff_action = Action.STAY
-            elif eff_action == Action.JUMP_LEFT:
-                horizontal_move = Action.LEFT
-                eff_action = Action.JUMP
-            elif eff_action == Action.JUMP_RIGHT:
-                horizontal_move = Action.RIGHT
-                eff_action = Action.JUMP
-            elif eff_action in [Action.LEFT, Action.RIGHT]:
-                horizontal_move = eff_action
-                eff_action = Action.STAY  # No vertical jump, just horizontal movement
-            
-            # 1. Xử lý nhảy
-            if eff_action == Action.JUMP:
-                # Chỉ được nhảy nếu ngay dưới chân (jr+1, jc) là tường (đứng trên đất)
-                if (jr+1, jc) in state.walls:
-                    vy = -3  # Lực nảy lên 3 ô
-            
-            # 2. Xử lý Trọng lực & Vận tốc
-            vy += 1 # Gia tốc trọng trường
-            
-            # 3. Tính toán vị trí mới theo vy (vertical movement)
-            nr = jr
-            for _ in range(abs(vy)):
-                step = 1 if vy > 0 else -1
-                if (nr + step, jc) not in state.walls and 0 <= (nr + step) < state.grid_size:
-                    nr += step
-                else:
-                    vy = 0 # Đập đầu vào trần hoặc chạm đất -> Vận tốc về 0
-                    break
-                    
-            # 4. Áp dụng di chuyển ngang (horizontal movement) - hoạt động cả khi nhảy và đi bộ
-            if horizontal_move == Action.LEFT and jc-1 >= 0 and (nr, jc-1) not in state.walls:
-                jc -= 1
-            elif horizontal_move == Action.RIGHT and jc+1 < state.grid_size and (nr, jc+1) not in state.walls:
-                jc += 1
-                
-            jerry_pos = (nr, jc)
-            state = state.apply_jerry_state(jerry_pos, hp_change=hp_change, stun_change=stun_change)
-            state = replace(state, jerry_velocity_y=vy)
-        else:
-            dr, dc = 0, 0
-            if eff_action == Action.UP: dr = -1
-            elif eff_action == Action.DOWN: dr = 1
-            elif eff_action == Action.LEFT: dc = -1
-            elif eff_action == Action.RIGHT: dc = 1
-            
-            nr, nc = jerry_pos[0] + dr, jerry_pos[1] + dc
-            if 0 <= nr < state.grid_size and 0 <= nc < state.grid_size and (nr, nc) not in state.walls:
-                jerry_pos = (nr, nc)
-
-            # Cập nhật tạm thời vị trí Jerry
-            state = state.apply_jerry_state(jerry_pos, hp_change=hp_change, stun_change=stun_change)
-        
-        # ================================
-        # 1.5. XỬ LÝ VA CHẠM BẪY (TRAPS)
-        # ================================
-        cost = state.get_cost(state.jerry_pos)
-        entered_trap = state.jerry_pos != self.state.jerry_pos
-        if entered_trap and cost >= 3.0:
-            # Lửa/bẫy chỉ gây sát thương lúc bước vào, không khóa điều khiển.
-            state = state.apply_jerry_state(state.jerry_pos, hp_change=-1)
-        
-        # ================================
-        # 2. XỬ LÝ VA CHẠM (JERRY TÔNG KẺ THÙ)
-        # ================================
-        enemy_positions = {}
-        for e in state.enemies:
-            eid, etype, epos, ehp = e
-            enemy_positions[epos] = e
-            if etype in ['tom', 'spike']:
-                enemy_positions[(epos[0]+1, epos[1])] = e
-                enemy_positions[(epos[0], epos[1]+1)] = e
-                enemy_positions[(epos[0]+1, epos[1]+1)] = e
-
-        if state.jerry_pos in enemy_positions:
-            # Va chạm: Bật ngược lại chỗ cũ, mất 1 máu, choáng 2 turn
-            state = state.apply_jerry_state(self.state.jerry_pos, hp_change=-1, stun_change=2)
-            
-        # ================================
-        # 3. KẺ THÙ'S TURN (Di chuyển)
-        # ================================
-        new_enemies = []
-        for (eid, etype, epos, ehp) in state.enemies:
-            if ehp <= 0:
-                # Kẻ thù tự động hồi sinh máu sau vài turn (cơ chế cơ bản)
-                new_enemies.append((eid, etype, epos, 1))
-                continue
-                
-            next_epos = epos # Mặc định đứng im.
-            
-            if etype == 'spike' and hasattr(self, 'spike_patrol_path') and self.spike_patrol_path:
-                next_epos = self.spike_patrol_path[(state.turn + 1) % len(self.spike_patrol_path)]
-            elif etype in ['tom', 'vacuum_boss', 'enemy_adversarial']:
-                next_epos = BossLogic.move(state, etype, epos)
-            # Kiểm tra va chạm (Kẻ thù tông Jerry khi di chuyển)
-            hit_jerry = False
-            if next_epos == state.jerry_pos:
-                hit_jerry = True
-            elif etype in ['tom', 'spike']:
-                if state.jerry_pos in [
-                    (next_epos[0]+1, next_epos[1]),
-                    (next_epos[0], next_epos[1]+1),
-                    (next_epos[0]+1, next_epos[1]+1)
-                ]:
-                    hit_jerry = True
-            
-            if hit_jerry:
-                state = state.apply_jerry_state(state.jerry_pos, hp_change=-1, stun_change=2)
-            
-            new_enemies.append((eid, etype, next_epos, ehp))
-            
-        state = state.apply_enemies_state(tuple(new_enemies))
-        
-        # ================================
-        # 4. SCROLLING (LEVEL 3)
-        # ================================
-        is_level_3 = bool(self.game_map.env_params.get('scrolling_speed'))
-        if (is_level_3 and apply_scroll
-                and not state.is_win() and not state.is_lose()):
+        if self._is_scrolling_level() and apply_scroll and not state.is_win() and not state.is_lose():
             state = self._scroll_state(state)
 
-        state = state.advance_turn()
-        
-        # Store the action for animation
-        state = replace(state, last_action=action)
-        
+        state = replace(state.advance_turn(), last_action=action)
         self.state = state
         self.game_over = state.is_win() or state.is_lose()
         return state
 
+    def _effective_action(self, state: GameState, action: Action):
+        if state.jerry_stunned_turns > 0:
+            return Action.STAY, -1
+        if self._is_platformer_level() and self.enable_wind and action in (Action.LEFT, Action.RIGHT):
+            wind_chance = float(self.game_map.env_params.get("wind_chance", 0.0))
+            if self._rng.random() < wind_chance:
+                return Action.STAY, 0
+        return action, 0
+
+    def _step_grid(self, state: GameState, action: Action, stun_change: int) -> GameState:
+        dr, dc = ACTION_DELTAS.get(action, (0, 0))
+        row, column = state.jerry_pos
+        candidate = (row + dr, column + dc)
+        if (
+            0 <= candidate[0] < state.grid_size
+            and 0 <= candidate[1] < state.grid_size
+            and candidate not in state.walls
+        ):
+            row, column = candidate
+        return state.apply_jerry_state((row, column), stun_change=stun_change)
+
+    def _step_platformer(self, state: GameState, action: Action, stun_change: int) -> GameState:
+        row, column = state.jerry_pos
+        velocity_y = state.jerry_velocity_y
+        horizontal = Action.STAY
+
+        if action == Action.UP:
+            action = Action.JUMP
+        elif action == Action.DOWN:
+            velocity_y = max(velocity_y, 1)
+            action = Action.STAY
+        elif action == Action.JUMP_LEFT:
+            horizontal, action = Action.LEFT, Action.JUMP
+        elif action == Action.JUMP_RIGHT:
+            horizontal, action = Action.RIGHT, Action.JUMP
+        elif action in (Action.LEFT, Action.RIGHT):
+            horizontal, action = action, Action.STAY
+
+        if action == Action.JUMP and (row + 1, column) in state.walls:
+            velocity_y = -3
+
+        velocity_y += 1
+        row, velocity_y = self._apply_vertical_motion(state, row, column, velocity_y)
+        column = self._apply_horizontal_motion(state, row, column, horizontal)
+        return replace(
+            state.apply_jerry_state((row, column), stun_change=stun_change),
+            jerry_velocity_y=velocity_y,
+        )
+
+    @staticmethod
+    def _apply_vertical_motion(state: GameState, row: int, column: int, velocity_y: int):
+        step = 1 if velocity_y > 0 else -1
+        for _ in range(abs(velocity_y)):
+            next_row = row + step
+            if (next_row, column) in state.walls or not 0 <= next_row < state.grid_size:
+                return row, 0
+            row = next_row
+        return row, velocity_y
+
+    @staticmethod
+    def _apply_horizontal_motion(state: GameState, row: int, column: int, action: Action):
+        if action == Action.LEFT:
+            candidate = column - 1
+        elif action == Action.RIGHT:
+            candidate = column + 1
+        else:
+            return column
+        if 0 <= candidate < state.grid_size and (row, candidate) not in state.walls:
+            return candidate
+        return column
+
+    def _apply_trap_damage(self, state: GameState) -> GameState:
+        entered_new_cell = state.jerry_pos != self.state.jerry_pos
+        if entered_new_cell and state.get_cost(state.jerry_pos) >= 3.0:
+            return state.apply_jerry_state(state.jerry_pos, hp_change=-1)
+        return state
+
+    def _handle_jerry_enemy_collision(self, state: GameState) -> GameState:
+        if any(state.jerry_pos in self._enemy_footprint(etype, epos) for _, etype, epos, _ in state.enemies):
+            return state.apply_jerry_state(self.state.jerry_pos, hp_change=-1, stun_change=2)
+        return state
+
+    @staticmethod
+    def _enemy_footprint(enemy_type: str, position):
+        row, column = position
+        if enemy_type in TWO_BY_TWO_TYPES:
+            return (
+                (row, column),
+                (row + 1, column),
+                (row, column + 1),
+                (row + 1, column + 1),
+            )
+        return (position,)
+
+    def _move_enemies(self, state: GameState) -> GameState:
+        enemies = []
+        for enemy_id, enemy_type, position, hp in state.enemies:
+            if hp <= 0:
+                enemies.append((enemy_id, enemy_type, position, 1))
+                continue
+
+            next_pos = self._next_enemy_position(state, enemy_type, position)
+            if state.jerry_pos in self._enemy_footprint(enemy_type, next_pos):
+                state = state.apply_jerry_state(state.jerry_pos, hp_change=-1, stun_change=2)
+            enemies.append((enemy_id, enemy_type, next_pos, hp))
+        return state.apply_enemies_state(tuple(enemies))
+
+    def _next_enemy_position(self, state: GameState, enemy_type: str, position):
+        if enemy_type == "spike" and self.spike_patrol_path:
+            return self.spike_patrol_path[(state.turn + 1) % len(self.spike_patrol_path)]
+        if enemy_type in CHASER_TYPES:
+            return BossLogic.move(state, enemy_type, position)
+        return position
+
     def _scroll_state(self, state: GameState) -> GameState:
-        amount = max(1, int(self.game_map.env_params.get('scrolling_speed', 1)))
+        amount = max(1, int(self.game_map.env_params.get("scrolling_speed", 1)))
 
         def shifted(position):
             return position[0] + amount, position[1]
@@ -304,22 +273,22 @@ class GameEngine:
             return replace(
                 state,
                 jerry_hp=0,
-                loss_reason='fell_outside_viewport',
+                loss_reason="fell_outside_viewport",
                 scroll_offset_y=state.scroll_offset_y + amount,
             )
         if next_cheese[0] >= state.grid_size:
             return replace(
                 state,
-                loss_reason='missed_cheese',
+                loss_reason="missed_cheese",
                 scroll_offset_y=state.scroll_offset_y + amount,
             )
 
         walls = frozenset(
-            shifted(position) for position in state.walls
-            if shifted(position)[0] < state.grid_size
+            shifted(position) for position in state.walls if shifted(position)[0] < state.grid_size
         )
         costs = {
-            shifted(position): cost for position, cost in (state.costs or {}).items()
+            shifted(position): cost
+            for position, cost in (state.costs or {}).items()
             if shifted(position)[0] < state.grid_size
         }
         enemies = tuple(
@@ -342,10 +311,9 @@ class GameEngine:
         )
 
     def check_level_transition(self) -> bool:
-        if self.door_pos and self.state.jerry_pos == self.door_pos:
-            if self.door_target:
-                next_map_path = os.path.join(self.map_dir, self.door_target)
-                if os.path.exists(next_map_path):
-                    self.load_level(next_map_path)
-                    return True
+        if self.door_pos and self.state.jerry_pos == self.door_pos and self.door_target:
+            next_map_path = os.path.join(self.map_dir, self.door_target)
+            if os.path.exists(next_map_path):
+                self.load_level(next_map_path)
+                return True
         return False

@@ -1,4 +1,4 @@
-import json
+﻿import json
 from pathlib import Path
 
 import pytest
@@ -6,7 +6,8 @@ import pytest
 from maps.map_loader import GameMap, MapValidationError
 
 
-MAP_DIR = Path(__file__).resolve().parents[2] / 'src' / 'maps'
+MAP_DIR = Path(__file__).resolve().parents[3] / 'src' / 'maps' / 'levels'
+TMP_DIR = Path(__file__).resolve().parent / '_tmp_maps'
 
 
 def _minimal_map():
@@ -33,6 +34,21 @@ def _minimal_map():
     }
 
 
+def _write_map(name, data):
+    TMP_DIR.mkdir(exist_ok=True)
+    path = TMP_DIR / name
+    path.write_text(json.dumps(data), encoding='utf-8')
+    return path
+
+
+def _cleanup_map(path):
+    path.unlink(missing_ok=True)
+    try:
+        TMP_DIR.rmdir()
+    except OSError:
+        pass
+
+
 def test_all_project_maps_match_schema():
     maps = sorted(MAP_DIR.glob('level_*.json'))
     assert len(maps) == 6
@@ -42,14 +58,15 @@ def test_all_project_maps_match_schema():
         assert all(len(row) == game_map.width for row in game_map.grid)
 
 
-def test_invalid_terrain_height_reports_file_and_field(tmp_path):
+def test_invalid_terrain_height_reports_file_and_field():
     data = _minimal_map()
     data['layers'][0]['data'].pop()
-    path = tmp_path / 'bad_height.json'
-    path.write_text(json.dumps(data), encoding='utf-8')
-
-    with pytest.raises(MapValidationError) as exc_info:
-        GameMap(path)
+    path = _write_map('bad_height.json', data)
+    try:
+        with pytest.raises(MapValidationError) as exc_info:
+            GameMap(path)
+    finally:
+        _cleanup_map(path)
 
     message = str(exc_info.value)
     assert 'bad_height.json' in message
@@ -57,11 +74,12 @@ def test_invalid_terrain_height_reports_file_and_field(tmp_path):
     assert 'map_info.height' in message
 
 
-def test_out_of_bounds_entity_is_rejected(tmp_path):
+def test_out_of_bounds_entity_is_rejected():
     data = _minimal_map()
     data['entities'][0]['position'] = {'x': 2, 'y': 0}
-    path = tmp_path / 'bad_entity.json'
-    path.write_text(json.dumps(data), encoding='utf-8')
-
-    with pytest.raises(MapValidationError, match='nằm ngoài bản đồ'):
-        GameMap(path)
+    path = _write_map('bad_entity.json', data)
+    try:
+        with pytest.raises(MapValidationError, match='nằm ngoài bản đồ'):
+            GameMap(path)
+    finally:
+        _cleanup_map(path)

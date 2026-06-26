@@ -1,9 +1,11 @@
-import time
+﻿import time
 from typing import Iterable, List
 
 from agents.registry import AlgorithmUnavailableError, get_algorithm
 from agents.search_result import SearchResult
+from agents.search_utils import CARDINAL_ACTIONS
 from core.boss_logic import BossLogic
+from core.environment import apply_grid_action
 
 
 class AIEvaluator:
@@ -23,70 +25,47 @@ class AIEvaluator:
         goal = path[-1]
         if goal == state.cheese_pos:
             return True
-        if engine is not None and engine.door_pos is not None and goal == engine.door_pos:
-            return True
-        if spec and spec.group == 'Local Search' and len(path) > 1:
-            return True
-        return False
+        return engine is not None and engine.door_pos is not None and goal == engine.door_pos
 
     @staticmethod
     def _simulate_adversarial(agent, state, engine, max_steps=30):
-        """
-        Mô phỏng adversarial agent chơi nhiều bước để tạo path cho visualization.
-        
-        Agent chọn hành động cho Jerry, boss di chuyển đuổi theo Jerry.
-        """
         from core.action import Action
-        
+
         path = [state.jerry_pos]
         history_states = [state]
         current_state = state
-        
-        for step in range(max_steps):
+
+        for _ in range(max_steps):
             if current_state.jerry_pos == current_state.cheese_pos:
                 break
-            
-            # Jerry chọn action
+
             action = agent.get_action(current_state)
             if action == Action.STAY:
                 break
-            
-            # Áp dụng action Jerry
-            r, c = current_state.jerry_pos
-            dr, dc = 0, 0
-            if action == Action.UP: dr = -1
-            elif action == Action.DOWN: dr = 1
-            elif action == Action.LEFT: dc = -1
-            elif action == Action.RIGHT: dc = 1
-            
-            nr, nc = r + dr, c + dc
-            if (0 <= nr < current_state.grid_size and 
-                0 <= nc < current_state.grid_size and 
-                (nr, nc) not in current_state.walls):
-                jerry_pos = (nr, nc)
-            else:
-                jerry_pos = current_state.jerry_pos
-            
+
+            jerry_pos = apply_grid_action(
+                current_state.jerry_pos,
+                action if action in CARDINAL_ACTIONS else Action.STAY,
+                current_state.walls,
+                current_state.grid_size,
+            )
             current_state = current_state.apply_jerry_state(jerry_pos)
-            
-            # Boss đuổi theo Jerry (greedy chase)
+
             new_enemies = []
-            for (eid, etype, epos, ehp) in current_state.enemies:
-                if etype in ['vacuum_boss', 'enemy_adversarial', 'tom']:
-                    next_epos = BossLogic.move(current_state, etype, epos)
-                    new_enemies.append((eid, etype, next_epos, ehp))
-                else:
-                    new_enemies.append((eid, etype, epos, ehp))
+            for eid, etype, epos, ehp in current_state.enemies:
+                if etype in ["vacuum_boss", "enemy_adversarial", "tom"]:
+                    epos = BossLogic.move(current_state, etype, epos)
+                new_enemies.append((eid, etype, epos, ehp))
             current_state = current_state.apply_enemies_state(tuple(new_enemies))
-            
+
             path.append(current_state.jerry_pos)
             history_states.append(current_state)
-            
-            # Kiểm tra va chạm boss
-            for (eid, etype, epos, ehp) in current_state.enemies:
-                if etype in ['vacuum_boss', 'enemy_adversarial', 'tom'] and BossLogic.hits_jerry(current_state, etype, epos):
-                    return path, history_states  # Bị bắt
-        
+
+            for _, etype, epos, _ in current_state.enemies:
+                if etype in ["vacuum_boss", "enemy_adversarial", "tom"]:
+                    if BossLogic.hits_jerry(current_state, etype, epos):
+                        return path, history_states
+
         return path, history_states
 
     @staticmethod
@@ -100,20 +79,28 @@ class AIEvaluator:
 
         try:
             agent = spec.create_agent()
-            if hasattr(agent, 'set_seed'):
+            if hasattr(agent, "set_seed"):
                 agent.set_seed(seed)
-            if (hasattr(agent, 'set_spike_patrol_path') and engine is not None
-                    and getattr(engine, 'spike_patrol_path', None)):
+            if (
+                hasattr(agent, "set_spike_patrol_path")
+                and engine is not None
+                and getattr(engine, "spike_patrol_path", None)
+            ):
                 agent.set_spike_patrol_path(engine.spike_patrol_path)
 
-            if spec.group == 'Adversarial Search':
-                path, history_states = AIEvaluator._simulate_adversarial(agent, state, engine, max_steps=30)
+            if spec.group == "Adversarial Search":
+                path, history_states = AIEvaluator._simulate_adversarial(
+                    agent, state, engine, max_steps=30
+                )
             elif spec.search_method:
                 path = getattr(agent, spec.search_method)(state) or []
             else:
                 agent.get_action(state)
-                path = (getattr(agent, '_current_path', None)
-                        or getattr(agent, 'current_path', None) or [])
+                path = (
+                    getattr(agent, "_current_path", None)
+                    or getattr(agent, "current_path", None)
+                    or []
+                )
                 if path and path[0] != state.jerry_pos:
                     path = [state.jerry_pos, *path]
             visited = agent.get_visited_log() or []
@@ -133,19 +120,20 @@ class AIEvaluator:
             elapsed_ms=elapsed_ms,
             path_cost=AIEvaluator._path_cost(state, path),
             error=error,
-            history_states=tuple(history_states) if history_states else None
+            history_states=tuple(history_states) if history_states else None,
         )
 
     @staticmethod
-    def evaluate_all(algos: Iterable[str], state, engine=None,
-                     seed=0) -> List[SearchResult]:
+    def evaluate_all(
+        algos: Iterable[str], state, engine=None, seed=0
+    ) -> List[SearchResult]:
         return [AIEvaluator.run(name, state, engine, seed) for name in algos]
 
     @staticmethod
     def evaluate(algos: Iterable[str], state, engine=None, seed=0) -> SearchResult:
         results = AIEvaluator.evaluate_all(algos, state, engine, seed)
         if not results:
-            raise ValueError("Danh sách thuật toán đánh giá không được rỗng")
+            raise ValueError("Algorithm list cannot be empty")
 
         successful = [result for result in results if result.success]
         if successful:
