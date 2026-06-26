@@ -593,6 +593,8 @@ class AppController:
                 elif event.type == pygame.KEYDOWN:
                     if event.key == pygame.K_ESCAPE:
                         running = False
+                    elif event.key == pygame.K_r:
+                        self.start_game()
                     elif event.key == pygame.K_F1:
                         # Cycle qua danh sách thuật toán của level hiện tại
                         algos = self.level_algos.get(self.selected_level, [])

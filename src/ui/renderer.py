@@ -682,9 +682,10 @@ class Renderer:
         y_offset += 28
         
         # Label thuật toán + hướng dẫn
-        algo_label = self.font_panel_small.render("Chon thuat toan (F1 de doi):", True, (180, 180, 190))
+        algo_label = self.font_panel_small.render("Chọn thuật toán (F1):", True, (180, 180, 190))
         self.screen.blit(algo_label, (padding_x + 5, y_offset))
-        y_offset += 20
+        y_offset += 12
+
         
         # Vẽ nút bấm thuật toán interactive
         self.algo_button_rects = {}
@@ -733,6 +734,7 @@ class Renderer:
                 self.screen.blit(algo_text_surf, (btn_rect.x + 10, btn_rect.y + 4))
             
             y_offset += btn_height + btn_spacing
+
         
         y_offset += 8
         
@@ -852,6 +854,7 @@ class Renderer:
             ("F3", "Tan cong AI"),
             ("F4", "Tu dong di"),
             ("ESC", "Thoat/Menu"),
+            ("R", "Reset màn"),
         ]
         
         for key_label, desc_text in fn_controls:
