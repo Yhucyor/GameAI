@@ -272,6 +272,60 @@ class AppController:
         self.screen.blit(text_surface, text_rect)
         
         pygame.display.flip()
+
+    def _show_victory_screen(self):
+        """Hiển thị màn hình chúc mừng chiến thắng khi phá đảo game."""
+        victory_img_path = os.path.join(ASSETS_DIR, 'ui', 'victory_bg.png')
+        if os.path.exists(victory_img_path):
+            try:
+                img = pygame.image.load(victory_img_path).convert()
+                img = pygame.transform.scale(img, (self.screen.get_width(), self.screen.get_height()))
+                self.screen.blit(img, (0, 0))
+            except Exception as e:
+                print(f"Lỗi tải ảnh victory: {e}")
+                self.screen.fill((150, 0, 0))
+        else:
+            # Fallback text-based victory screen
+            self.screen.fill((150, 0, 0))  # Nền đỏ
+            
+            # Vẽ các đường tròn đồng tâm tạo hiệu ứng "Looney Tunes"
+            cx, cy = self.screen.get_width() // 2, self.screen.get_height() // 2
+            for i in range(5, 0, -1):
+                color = (200, 20, 20) if i % 2 == 0 else (150, 0, 0)
+                pygame.draw.circle(self.screen, color, (cx, cy), i * 100)
+                
+            font_large = pygame.font.SysFont("Courier New", 60, bold=True)
+            font_small = pygame.font.SysFont("Courier New", 30, bold=True)
+            
+            # "CONGRATULATION!"
+            text1_bg = font_large.render("CONGRATULATION!", True, (0, 0, 0))
+            text1 = font_large.render("CONGRATULATION!", True, (255, 215, 0))
+            self.screen.blit(text1_bg, text1_bg.get_rect(center=(cx+3, cy - 100+3)))
+            self.screen.blit(text1, text1.get_rect(center=(cx, cy - 100)))
+            
+            # "TOM and JERRY"
+            text2_bg = font_large.render("TOM and JERRY", True, (0, 0, 0))
+            text2 = font_large.render("TOM and JERRY", True, (255, 255, 255))
+            self.screen.blit(text2_bg, text2_bg.get_rect(center=(cx+3, cy + 50+3)))
+            self.screen.blit(text2, text2.get_rect(center=(cx, cy + 50)))
+            
+            # "for you win game"
+            text3_bg = font_small.render("for you win game", True, (0, 0, 0))
+            text3 = font_small.render("for you win game", True, (255, 255, 255))
+            self.screen.blit(text3_bg, text3_bg.get_rect(center=(cx+2, cy + 120+2)))
+            self.screen.blit(text3, text3.get_rect(center=(cx, cy + 120)))
+            
+        pygame.display.flip()
+        
+        # Play success sound
+        self.sound_manager.play_sfx("success", volume=1.0)
+        
+        # Đợi user bấm phím để thoát
+        waiting = True
+        while waiting:
+            for event in pygame.event.get():
+                if event.type in (pygame.QUIT, pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN):
+                    waiting = False
         pygame.event.pump()  # Keep window responsive
 
     def _draw_ai_stats_panel(self, anim):
@@ -646,9 +700,9 @@ class AppController:
                         transition_timer = 0
                         continue
                 # Hết game (qua hết 6 màn hoặc không có màn tiếp)
-                message = "CHUC MUNG! HOAN THANH TAT CA!"
-                msg_color = (0, 229, 255)
-                transition_timer = 0  # Dừng auto-transition
+                self._show_victory_screen()
+                self.state = "MAIN_MENU"
+                running = False
 
             # Vẽ game
             if self.engine:
