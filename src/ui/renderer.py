@@ -319,6 +319,11 @@ class Renderer:
             self.screen.blit(self._floor_tile_1, rect.topleft)
         else:
             self.screen.blit(self._floor_tile_2, rect.topleft)
+            
+        # Draw the specific tile sprite if it matches a JSON mapped name directly
+        if tile_name and tile_name in self.level_tile_imgs:
+            self.screen.blit(self.level_tile_imgs[tile_name], rect.topleft)
+            return
         
         # Kitchen Stove for Level 1 (cost 3.0 = dangerous)
         if tile_name == 'trap' and 'stove' in self.level_tile_imgs and self.current_level_id == 1:
@@ -439,7 +444,13 @@ class Renderer:
                     self._draw_wall_tile(rect, r, c, state)
                 else:
                     cost = state.get_cost((r, c))
-                    tile_name = self._get_tile_name(cost)
+                    tile_name = None
+                    if hasattr(self, 'tile_grid') and (r, c) in self.tile_grid:
+                        tile_name = self.tile_grid[(r, c)]
+                    
+                    if not tile_name or tile_name not in self.level_tile_imgs:
+                        tile_name = self._get_tile_name(cost)
+                        
                     self.draw_walkable_tile(rect, cost, is_level_3=is_level_3, tile_name=tile_name)
 
         # Vẽ pho mát
@@ -877,6 +888,9 @@ class Renderer:
     def _draw_wall_tile(self, rect, r, c, state):
         """Ve o tuong/chuong ngai vat bang sprite hoac fallback."""
         lvl = self.current_level_id
+        
+        # Luôn vẽ nền sàn (floor) trước để các sprite có nền trong suốt không bị đen
+        self._draw_bg_tile(rect)
         
         # Check tile_grid for the tile name at this position
         if hasattr(self, 'tile_grid') and (r, c) in self.tile_grid:
