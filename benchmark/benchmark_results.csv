@@ -1,20 +1,19 @@
-Algorithm,Success Rate (%),Avg Time (ms),Avg Nodes Expanded,Avg Path Length
-BFS,100.0,0.23,145.0,13.0
-DFS,100.0,2.74,83.0,69.0
-UCS,100.0,0.6,145.0,13.0
-A*,100.0,0.9,98.0,13.0
-Greedy,100.0,0.2,16.0,15.0
-IDS,100.0,7.5,1885.0,13.0
-IDA*,100.0,21.38,7020.0,13.0
-Hill Climbing,100.0,0.1,11.0,10.0
-Simulated Annealing,100.0,0.72,51.0,50.0
-Local Beam Search,100.0,0.61,79.0,13.0
-AND-OR Search,100.0,1.05,145.0,13.0
-Backtracking CSP,100.0,1.05,14.0,13.0
-Forward Checking CSP,100.0,1.23,14.0,13.0
-AC-3 CSP,100.0,246.17,14.0,13.0
-Minimax,100.0,140.27,12.0,50.0
-Alpha-Beta Pruning,100.0,38.27,12.0,50.0
-Expectimax,100.0,113.34,8.0,50.0
-Partial Observable,100.0,1.02,0.0,8.0
-No Observation,100.0,5.15,26.0,0.0
+Algorithm,Success,Avg Time (ms),Avg Nodes Expanded,Avg Path Length
+BFS,Yes,0.26,146.0,23.0
+DFS,Yes,0.26,89.0,49.0
+UCS,Yes,1.45,146.0,23.0
+A*,Yes,1.06,145.0,23.0
+Greedy Best-First,Yes,0.23,28.0,25.0
+IDA*,Yes,6436.85,2298637.0,23.0
+Hill Climbing,No,0.04,5.0,0.0
+Simulated Annealing,No,0.08,5.0,0.0
+Local Beam Search,No,0.18,15.0,0.0
+Partial Observation,No,0.51,38.0,0.0
+No Observation,No,2.34,30.0,0.0
+AND-OR Search,No,0.25,38.0,0.0
+Backtracking,Yes,0.86,24.0,23.0
+Forward Checking,Yes,1.09,24.0,23.0
+AC-3,Yes,814.32,24.0,23.0
+Minimax,Yes,75.16,3.0,27.0
+Alpha-Beta,Yes,25.44,3.0,27.0
+Expectimax,Yes,86.49,3.0,27.0

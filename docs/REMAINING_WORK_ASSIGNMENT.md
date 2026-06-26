@@ -17,8 +17,7 @@ nhân; nhóm tự nhận task theo năng lực và khả năng làm song song.
 
 ## 2. Ma trận 18 thuật toán
 
-Đây là danh sách chính thức dùng để kiểm đếm, tích hợp và benchmark. `IDSAgent`
-hiện có được giữ như thuật toán bổ sung, không thay thế một mục trong danh sách.
+Đây là danh sách chính thức dùng để kiểm đếm, tích hợp và benchmark.
 
 | Nhóm | Level | Thuật toán 1 | Thuật toán 2 | Thuật toán 3 | Hiện trạng |
 | --- | --- | --- | --- | --- | --- |
@@ -335,7 +334,7 @@ thứ tự sau:
 3. Map chính quá phức tạp cho một thuật toán thì thêm scenario nhỏ để chứng minh,
    nhưng thuật toán vẫn phải có implementation, test và benchmark.
 4. Giảm depth/iteration/time budget có giải thích, không bỏ thuật toán.
-5. Dừng các thuật toán ngoài danh sách chính thức như IDS khỏi benchmark release.
+5. Dừng các thuật toán ngoài danh sách chính thức khỏi benchmark release.
 
 Mục tiêu là đủ 18 thuật toán có bằng chứng chạy đúng, đồng thời giữ campaign 6
 màn ổn định và có thể trình diễn trong thời gian giới hạn.

@@ -1,6 +1,6 @@
 # AI Algorithms Benchmark
 
-Thư mục này chứa kết quả Benchmark (đánh giá hiệu năng) của toàn bộ 19 thuật toán tìm kiếm đang có trong dự án **GameAI**.
+Thư mục này chứa kết quả Benchmark (đánh giá hiệu năng) của toàn bộ 18 thuật toán tìm kiếm đang có trong dự án **GameAI**.
 
 ## Quy trình Đánh giá
 - **Map sử dụng**: `level_6.json` (Nhà Kho). Đây là map phức tạp với cả không gian rộng, bẫy, và Boss đối kháng (Tom).
@@ -29,7 +29,6 @@ Xem chi tiết file: [benchmark_results.csv](benchmark_results.csv)
 ## Nhận Xét
 - **A\*** và **IDA\*** thể hiện ưu điểm vượt trội: Vừa tìm được đường đi ngắn nhất, vừa tối ưu được bộ nhớ nhờ Heuristic.
 - **Greedy** duyệt ít Node nhất và nhanh nhất, nhưng đường đi bị dài hơn mức cần thiết (suboptimal).
-- **IDS** tìm được đường đi tối ưu nhưng tốc độ rất chậm do phải duyệt lại liên tục.
 - **Hill Climbing** và **Simulated Annealing** bị kẹt ở "Local Minima" do gặp tường, chứng tỏ các thuật toán Local Search cơ bản không phù hợp cho dạng bản đồ dích dắc.
 - **AND-OR Search** giải quyết tốt môi trường không xác định.
 - **Backtracking CSP, Forward Checking, AC-3** tìm được đường đi rất hiệu quả nhờ áp dụng kỹ thuật cắt tỉa (pruning) và đảm bảo an toàn với bẫy và lính gác.

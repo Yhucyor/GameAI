@@ -11,7 +11,7 @@ Kiến trúc MVC của dự án đang vận hành cực kỳ trơn tru. Sự tá
 
 ## 2. CÁC THUẬT TOÁN AI (AGENTS) - TÌNH TRẠNG: 50%
 Hệ thống Algorithms hiện tại đang có:
-*   ✅ **Nhóm 1 & 2 (Tìm kiếm Mù / Có Thông tin):** `bfs`, `dfs`, `ucs`, `greedy`, `a_star`, `ids`, `idastar`.
+*   ✅ **Nhóm 1 & 2 (Tìm kiếm Mù / Có Thông tin):** `bfs`, `dfs`, `ucs`, `greedy`, `a_star`, `idastar`.
 *   ✅ **Nhóm 3 (Tìm kiếm Cục bộ):** `hill_climbing`, `simulated_annealing`, `local_beam`.
 *   ✅ **Nhóm 4 (Complex Environments):** Đã tích hợp `Partial Observable`, `No Observation`, `AND-OR Search`.
 *   ✅ **Nhóm 5 (CSP):** Đã bổ sung `Backtracking Search`, `Forward Checking`, `AC-3` cho các màn chơi có chướng ngại vật di động (Level 5).
