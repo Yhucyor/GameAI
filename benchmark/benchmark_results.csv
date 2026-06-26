@@ -1,19 +1,19 @@
 Algorithm,Success,Avg Time (ms),Avg Nodes Expanded,Avg Path Length
-BFS,Yes,0.26,146.0,23.0
-DFS,Yes,0.26,89.0,49.0
-UCS,Yes,1.45,146.0,23.0
-A*,Yes,1.06,145.0,23.0
-Greedy Best-First,Yes,0.23,28.0,25.0
-IDA*,Yes,6436.85,2298637.0,23.0
+BFS,Yes,0.49,146.0,23.0
+DFS,Yes,0.64,89.0,49.0
+UCS,Yes,0.59,146.0,23.0
+A*,Yes,0.81,145.0,23.0
+Greedy Best-First,Yes,0.19,28.0,25.0
+IDA*,Yes,11975.62,2298637.0,23.0
 Hill Climbing,No,0.04,5.0,0.0
-Simulated Annealing,No,0.08,5.0,0.0
-Local Beam Search,No,0.18,15.0,0.0
-Partial Observation,No,0.51,38.0,0.0
-No Observation,No,2.34,30.0,0.0
-AND-OR Search,No,0.25,38.0,0.0
-Backtracking,Yes,0.86,24.0,23.0
-Forward Checking,Yes,1.09,24.0,23.0
-AC-3,Yes,814.32,24.0,23.0
-Minimax,Yes,75.16,3.0,27.0
-Alpha-Beta,Yes,25.44,3.0,27.0
-Expectimax,Yes,86.49,3.0,27.0
+Simulated Annealing,No,0.04,5.0,0.0
+Local Beam Search,No,0.16,15.0,0.0
+Partial Observation,No,0.27,38.0,0.0
+No Observation,No,5.24,30.0,0.0
+AND-OR Search,No,0.16,38.0,0.0
+Backtracking,Yes,0.84,24.0,23.0
+Forward Checking,Yes,1.0,24.0,23.0
+AC-3,Yes,1463.68,24.0,23.0
+Minimax,Yes,128.03,3.0,27.0
+Alpha-Beta,Yes,37.48,3.0,27.0
+Expectimax,Yes,156.96,3.0,27.0
