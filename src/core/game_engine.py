@@ -4,6 +4,7 @@ from dataclasses import replace
 from maps.map_loader import GameMap
 from core.game_state import GameState
 from core.action import Action
+from core.boss_logic import BossLogic
 
 class GameEngine:
     """
@@ -254,56 +255,7 @@ class GameEngine:
             if etype == 'spike' and hasattr(self, 'spike_patrol_path') and self.spike_patrol_path:
                 next_epos = self.spike_patrol_path[(state.turn + 1) % len(self.spike_patrol_path)]
             elif etype in ['tom', 'vacuum_boss', 'enemy_adversarial']:
-                # Boss truy đuổi Jerry
-                target = state.jerry_pos
-                
-                def is_valid_boss(r, c):
-                    if etype in ['tom', 'spike']:
-                        for dr, dc in [(0,0), (0,1), (1,0), (1,1)]:
-                            nr, nc = r+dr, c+dc
-                            if not (0 <= nr < state.grid_size and 0 <= nc < state.grid_size):
-                                return False
-                            if (nr, nc) in state.walls:
-                                return False
-                        return True
-                    else:
-                        return 0 <= r < state.grid_size and 0 <= c < state.grid_size and (r, c) not in state.walls
-
-                def hits_jerry(r, c):
-                    if etype in ['tom', 'spike']:
-                        return target in [(r,c), (r+1,c), (r,c+1), (r+1,c+1)]
-                    return target == (r, c)
-                
-                from collections import deque
-                queue = deque([(epos[0], epos[1], [])])
-                visited = {epos}
-                found_path = None
-                
-                while queue:
-                    r, c, path = queue.popleft()
-                    if hits_jerry(r, c):
-                        found_path = path
-                        break
-                        
-                    for dr, dc in [(-1,0), (1,0), (0,-1), (0,1)]:
-                        nr, nc = r + dr, c + dc
-                        if (nr, nc) not in visited and is_valid_boss(nr, nc):
-                            visited.add((nr, nc))
-                            queue.append((nr, nc, path + [(nr, nc)]))
-                
-                if found_path:
-                    next_epos = found_path[0]
-                else:
-                    # Fallback greedy
-                    best_dist = abs(epos[0] - target[0]) + abs(epos[1] - target[1])
-                    for dr, dc in [(-1,0), (1,0), (0,-1), (0,1)]:
-                        nr, nc = epos[0] + dr, epos[1] + dc
-                        if is_valid_boss(nr, nc):
-                            dist = abs(nr - target[0]) + abs(nc - target[1])
-                            if dist < best_dist:
-                                best_dist = dist
-                                next_epos = (nr, nc)
-
+                next_epos = BossLogic.move(state, etype, epos)
             # Kiểm tra va chạm (Kẻ thù tông Jerry khi di chuyển)
             hit_jerry = False
             if next_epos == state.jerry_pos:
