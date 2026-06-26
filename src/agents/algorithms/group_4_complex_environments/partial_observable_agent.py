@@ -22,7 +22,7 @@ class PartialObservableAgent(BaseAgent):
         visible = visible_positions(state.jerry_pos, state.grid_size, radius)
         self.known_walls.update(position for position in visible if position in state.walls)
 
-    def _get_belief_neighbors(self, pos, grid_size):
+    def _get_belief_neighbors(self, pos, state):
         row, column = pos
         candidates = (
             (row - 1, column), (row + 1, column),
@@ -30,9 +30,10 @@ class PartialObservableAgent(BaseAgent):
         )
         return [
             candidate for candidate in candidates
-            if 0 <= candidate[0] < grid_size
-            and 0 <= candidate[1] < grid_size
+            if 0 <= candidate[0] < state.grid_size
+            and 0 <= candidate[1] < state.grid_size
             and candidate not in self.known_walls
+            and candidate not in state.walls
         ]
 
     @staticmethod
@@ -52,7 +53,7 @@ class PartialObservableAgent(BaseAgent):
                 return path
             if cost > best_cost.get(current, float('inf')):
                 continue
-            for neighbor in self._get_belief_neighbors(current, state.grid_size):
+            for neighbor in self._get_belief_neighbors(current, state):
                 # Restrict UP movement due to gravity jump limit (max 3 cells high)
                 if neighbor[0] < current[0]:
                     gr = current[0]

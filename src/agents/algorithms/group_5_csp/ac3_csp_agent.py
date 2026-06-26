@@ -58,7 +58,8 @@ class AC3CSPAgent(BaseAgent):
             nr, nc = r + dr, c + dc
             if (0 <= nr < self._grid_size and 
                 0 <= nc < self._grid_size and 
-                (nr, nc) not in self._walls):
+                (nr, nc) not in self._walls and
+                self._state.get_cost((nr, nc)) < 3.0):
                 neighbors.append((nr, nc))
         return neighbors
     
@@ -268,6 +269,7 @@ class AC3CSPAgent(BaseAgent):
         self._cheese_pos = state.cheese_pos
         self._grid_size = state.grid_size
         self._walls = state.walls
+        self._state = state
         self._visited_log = []
         
         manhattan_dist = abs(self._start_pos[0] - self._cheese_pos[0]) + \
