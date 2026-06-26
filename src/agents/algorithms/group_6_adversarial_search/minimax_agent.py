@@ -1,8 +1,8 @@
 from agents.base_agent import BaseAgent
 from core.action import Action
+from core.boss_logic import BossLogic
 from core.game_state import GameState
 from typing import List, Tuple, Optional
-from dataclasses import replace
 
 
 class MinimaxAgent(BaseAgent):
@@ -33,28 +33,9 @@ class MinimaxAgent(BaseAgent):
         self._walls = frozenset()
     
     def _get_valid_moves(self, pos: Tuple[int, int], state: GameState, etype: str = None) -> List[Tuple[int, int]]:
-        """Lấy danh sách vị trí hợp lệ từ pos."""
-        r, c = pos
-        moves = []
-        for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1), (0, 0)]:
-            nr, nc = r + dr, c + dc
-            if etype in ['tom', 'spike']:
-                is_valid = True
-                for br, bc in [(0,0), (0,1), (1,0), (1,1)]:
-                    nnr, nnc = nr + br, nc + bc
-                    if not (0 <= nnr < state.grid_size and 0 <= nnc < state.grid_size):
-                        is_valid = False
-                        break
-                    if (nnr, nnc) in state.walls:
-                        is_valid = False
-                        break
-                if is_valid:
-                    moves.append((nr, nc))
-            else:
-                if 0 <= nr < state.grid_size and 0 <= nc < state.grid_size and (nr, nc) not in state.walls:
-                    moves.append((nr, nc))
-        return moves
-    
+        """Lay danh sach vi tri hop le tu pos."""
+        return BossLogic.valid_moves(state, etype or "", pos)
+
     def _get_jerry_actions(self, state: GameState) -> List[Action]:
         """Lấy danh sách hành động hợp lệ của Jerry."""
         actions = []
@@ -103,136 +84,79 @@ class MinimaxAgent(BaseAgent):
         return None
     
     def _evaluate(self, state: GameState) -> float:
-        """
-        Hàm đánh giá trạng thái trò chơi.
-        
-        Điểm số cao = tốt cho Jerry (MAX).
-        Điểm số thấp = tốt cho Boss (MIN).
-        """
+        """Danh gia state theo dung footprint cua boss."""
         jerry_pos = state.jerry_pos
         cheese_pos = state.cheese_pos
         boss_pos = self._get_boss_pos(state)
-        
-        # Khoảng cách Manhattan đến cheese
-        dist_to_cheese = abs(jerry_pos[0] - cheese_pos[0]) + abs(jerry_pos[1] - cheese_pos[1])
-        
-        # Khoảng cách Manhattan đến boss
-        dist_to_boss = 0
-        if boss_pos:
-            dist_to_boss = abs(jerry_pos[0] - boss_pos[0]) + abs(jerry_pos[1] - boss_pos[1])
-        
-        # Điều kiện thắng/thua
-        if jerry_pos == cheese_pos:
-            return 10000  # Jerry lấy được cheese
-        
         boss_type = None
-        for eid, etype, epos, ehp in state.enemies:
-            if epos == boss_pos:
-                boss_type = etype
-                break
-                
+
         if boss_pos:
-            hit = False
-            if boss_type in ['tom', 'spike']:
-                if jerry_pos in [boss_pos, (boss_pos[0]+1, boss_pos[1]), (boss_pos[0], boss_pos[1]+1), (boss_pos[0]+1, boss_pos[1]+1)]:
-                    hit = True
-            else:
-                if jerry_pos == boss_pos:
-                    hit = True
-                    
-            if hit:
-                return -10000  # Boss bắt được Jerry
-        
-        # Phạt ô bẫy
-        trap_penalty = 0
-        cost = state.get_cost(jerry_pos)
-        if cost >= 3.0:
-            trap_penalty = -200
-        
-        # Tính điểm tổng hợp
-        score = (
-            -10 * dist_to_cheese       # Gần cheese = tốt
-            + 3 * dist_to_boss          # Xa boss = tốt
-            + trap_penalty              # Tránh bẫy
+            for eid, etype, epos, ehp in state.enemies:
+                if epos == boss_pos:
+                    boss_type = etype
+                    break
+
+        dist_to_cheese = abs(jerry_pos[0] - cheese_pos[0]) + abs(jerry_pos[1] - cheese_pos[1])
+        dist_to_boss = (
+            BossLogic.distance_to_jerry(state, boss_type or "", boss_pos)
+            if boss_pos else 0
         )
-        
-        return score
-    
-    def _minimax(self, state: GameState, depth: int, 
-                 is_max_turn: bool) -> Tuple[float, Optional[Action]]:
-        """
-        Thuật toán Minimax chính.
-        
-        Args:
-            state: Trạng thái trò chơi hiện tại.
-            depth: Độ sâu còn lại để duyệt.
-            is_max_turn: True = lượt Jerry (MAX), False = lượt Boss (MIN).
-            
-        Returns:
-            (score, action): Điểm đánh giá và hành động tốt nhất.
-        """
-        # Log vị trí Jerry đã duyệt
+
+        if jerry_pos == cheese_pos:
+            return 10000
+
+        if boss_pos and BossLogic.hits_jerry(state, boss_type or "", boss_pos):
+            return -10000
+
+        trap_penalty = -200 if state.get_cost(jerry_pos) >= 3.0 else 0
+        return -10 * dist_to_cheese + 3 * dist_to_boss + trap_penalty
+
+    def _minimax(self, state: GameState, depth: int, is_max_turn: bool) -> Tuple[float, Optional[Action]]:
+        """Thuat toan Minimax chinh."""
         if state.jerry_pos not in self._visited_log:
             self._visited_log.append(state.jerry_pos)
-        
-        # Base case: Terminal state hoặc hết depth
+
         if depth == 0 or state.jerry_pos == state.cheese_pos:
             return self._evaluate(state), None
-        
+
         boss_pos = self._get_boss_pos(state)
         boss_type = None
-        for eid, etype, epos, ehp in state.enemies:
-            if epos == boss_pos:
-                boss_type = etype
-                break
-                
         if boss_pos:
-            hit = False
-            if boss_type in ['tom', 'spike']:
-                if state.jerry_pos in [boss_pos, (boss_pos[0]+1, boss_pos[1]), (boss_pos[0], boss_pos[1]+1), (boss_pos[0]+1, boss_pos[1]+1)]:
-                    hit = True
-            else:
-                if state.jerry_pos == boss_pos:
-                    hit = True
-                    
-            if hit:
+            for eid, etype, epos, ehp in state.enemies:
+                if epos == boss_pos:
+                    boss_type = etype
+                    break
+            if BossLogic.hits_jerry(state, boss_type or "", boss_pos):
                 return self._evaluate(state), None
-        
+
         if is_max_turn:
-            # MAX player (Jerry): Tìm action tối đa hóa score
             max_score = float('-inf')
             best_action = Action.STAY
-            
+
             for action in self._get_jerry_actions(state):
                 new_state = self._apply_jerry_action(state, action)
                 score, _ = self._minimax(new_state, depth - 1, False)
-                
                 if score > max_score:
                     max_score = score
                     best_action = action
-            
+
             return max_score, best_action
-        else:
-            # MIN player (Boss): Tìm move tối thiểu hóa score
-            min_score = float('inf')
-            best_action = None
-            
-            boss_idx = self._get_boss_index(state)
-            if boss_idx < 0 or not boss_pos:
-                return self._evaluate(state), None
-            
-            boss_moves = self._get_valid_moves(boss_pos, state, boss_type)
-            
-            for move in boss_moves:
-                new_state = self._apply_boss_move(state, boss_idx, move)
-                score, _ = self._minimax(new_state, depth - 1, True)
-                
-                if score < min_score:
-                    min_score = score
-                    best_action = None  # Boss không cần trả action cho Jerry
-            
-            return min_score, best_action
-    
+
+        min_score = float('inf')
+        best_action = None
+        boss_idx = self._get_boss_index(state)
+        if boss_idx < 0 or not boss_pos:
+            return self._evaluate(state), None
+
+        for move in self._get_valid_moves(boss_pos, state, boss_type):
+            new_state = self._apply_boss_move(state, boss_idx, move)
+            score, _ = self._minimax(new_state, depth - 1, True)
+            if score < min_score:
+                min_score = score
+                best_action = None
+
+        return min_score, best_action
+
     def get_action(self, state: GameState) -> Action:
         """Hàm chính được Engine gọi để lấy hành động tiếp theo."""
         self._visited_log = []

@@ -369,6 +369,32 @@ class AppController:
                 if getattr(self, 'renderer', None):
                     self.renderer.set_auto_mode_status("")
 
+    def _should_advance_turn(self, action: Action) -> bool:
+        if self.selected_level != 6:
+            return True
+        if action == Action.STAY or self.engine is None:
+            return False
+
+        row, col = self.engine.state.jerry_pos
+        dr, dc = 0, 0
+        if action == Action.UP:
+            dr = -1
+        elif action == Action.DOWN:
+            dr = 1
+        elif action == Action.LEFT:
+            dc = -1
+        elif action == Action.RIGHT:
+            dc = 1
+        else:
+            return False
+
+        next_pos = (row + dr, col + dc)
+        return (
+            0 <= next_pos[0] < self.engine.state.grid_size
+            and 0 <= next_pos[1] < self.engine.state.grid_size
+            and next_pos not in self.engine.state.walls
+        )
+
     def run_manual_game_loop(self, clock):
         running = True
         message = ""
@@ -422,6 +448,9 @@ class AppController:
                             
                             if self.auto_follow_index >= len(self.ai_path):
                                 print("[Auto] Đã hoàn thành bước đi hiện tại!")
+                                self.auto_follow_enabled = False
+                                if self.renderer:
+                                    self.renderer.set_auto_mode_status("")
                             else:
                                 target_pos = self.ai_path[self.auto_follow_index]
                                 row_diff = target_pos[0] - current_pos[0]
@@ -489,18 +518,19 @@ class AppController:
                 
                 # Apply movement with cooldown to prevent too-fast movement
                 if current_time - last_movement_time >= movement_cooldown:
-                    old_pos = self.engine.state.jerry_pos
-                    do_scroll = (self.selected_level == 3 and action != Action.STAY)
-                    self.engine.step(action, apply_scroll=do_scroll)
-                    last_movement_time = current_time
-                    
-                    if action != Action.STAY:
-                        if getattr(self, 'auto_follow_enabled', False):
-                            if self.selected_level == 3:
-                                self._trigger_ai_search_with_anim()
-                        elif getattr(self, 'ai_path', None):
-                            if self.selected_level == 3:
-                                self._trigger_ai_search_with_anim()
+                    if self._should_advance_turn(action):
+                        old_pos = self.engine.state.jerry_pos
+                        do_scroll = (self.selected_level == 3 and action != Action.STAY)
+                        self.engine.step(action, apply_scroll=do_scroll)
+                        last_movement_time = current_time
+
+                        if action != Action.STAY:
+                            if getattr(self, 'auto_follow_enabled', False):
+                                if self.selected_level == 3:
+                                    self._trigger_ai_search_with_anim()
+                            elif getattr(self, 'ai_path', None):
+                                if self.selected_level == 3:
+                                    self._trigger_ai_search_with_anim()
 
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
