@@ -8,7 +8,6 @@ from agents.algorithms.group_5_csp.backtracking_csp_agent import BacktrackingCSP
 from agents.algorithms.group_1_2_search.bfs_agent import BFSAgent
 from agents.algorithms.group_1_2_search.dfs_agent import DFSAgent
 from agents.algorithms.group_1_2_search.greedy_agent import GreedyAgent
-from agents.algorithms.group_1_2_search.ids_agent import IDSAgent
 from agents.algorithms.group_1_2_search.idastar_agent import IDAStarAgent
 from agents.algorithms.group_3_local_search.local_beam_search_agent import LocalBeamSearchAgent
 from agents.algorithms.group_4_complex_environments.no_observation_agent import NoObservationAgent
@@ -59,8 +58,6 @@ OFFICIAL_ALGORITHMS: Tuple[AlgorithmSpec, ...] = (
     AlgorithmSpec('Greedy Best-First', 'Informed Search', 2, GreedyAgent,
                   '_greedy', ('Greedy',)),
     AlgorithmSpec('A*', 'Informed Search', 2, AStarAgent, '_astar', ('AStar',)),
-    AlgorithmSpec('IDS', 'Uninformed Search', 1, IDSAgent, '_ids',
-                  ('Iterative Deepening Search',)),
     AlgorithmSpec('IDA*', 'Informed Search', 2, IDAStarAgent, '_ida_star', ('IDAStar',)),
     AlgorithmSpec('Hill Climbing', 'Local Search', 3, HillClimbingAgent, '_shc'),
     AlgorithmSpec('Simulated Annealing', 'Local Search', 3,
