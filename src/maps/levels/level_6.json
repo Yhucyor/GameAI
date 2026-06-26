@@ -42,7 +42,7 @@
     {
       "id": "player_1",
       "type": "jerry",
-      "position": {"x": 8, "y": 7}
+      "position": {"x": 2, "y": 13}
     },
     {
       "id": "cheese_1",
@@ -52,7 +52,7 @@
     {
       "id": "boss_1",
       "type": "tom",
-      "position": {"x": 5, "y": 5},
+      "position": {"x": 12, "y": 2},
       "properties": {
         "hp": 10,
         "attack_range": 2

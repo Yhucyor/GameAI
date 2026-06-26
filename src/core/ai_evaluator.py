@@ -3,6 +3,7 @@ from typing import Iterable, List
 
 from agents.registry import AlgorithmUnavailableError, get_algorithm
 from agents.search_result import SearchResult
+from core.boss_logic import BossLogic
 
 
 class AIEvaluator:
@@ -71,29 +72,17 @@ class AIEvaluator:
             new_enemies = []
             for (eid, etype, epos, ehp) in current_state.enemies:
                 if etype in ['vacuum_boss', 'enemy_adversarial', 'tom']:
-                    # Boss di chuyển 1 bước về phía Jerry
-                    best_move = epos
-                    best_dist = abs(epos[0] - jerry_pos[0]) + abs(epos[1] - jerry_pos[1])
-                    for bdr, bdc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
-                        bnr, bnc = epos[0] + bdr, epos[1] + bdc
-                        if (0 <= bnr < current_state.grid_size and 
-                            0 <= bnc < current_state.grid_size and 
-                            (bnr, bnc) not in current_state.walls):
-                            dist = abs(bnr - jerry_pos[0]) + abs(bnc - jerry_pos[1])
-                            if dist < best_dist:
-                                best_dist = dist
-                                best_move = (bnr, bnc)
-                    new_enemies.append((eid, etype, best_move, ehp))
+                    next_epos = BossLogic.move(current_state, etype, epos)
+                    new_enemies.append((eid, etype, next_epos, ehp))
                 else:
                     new_enemies.append((eid, etype, epos, ehp))
-            
             current_state = current_state.apply_enemies_state(tuple(new_enemies))
             
             path.append(current_state.jerry_pos)
             
             # Kiểm tra va chạm boss
             for (eid, etype, epos, ehp) in current_state.enemies:
-                if etype in ['vacuum_boss', 'enemy_adversarial'] and epos == current_state.jerry_pos:
+                if etype in ['vacuum_boss', 'enemy_adversarial', 'tom'] and BossLogic.hits_jerry(current_state, etype, epos):
                     return path  # Bị bắt
         
         return path
