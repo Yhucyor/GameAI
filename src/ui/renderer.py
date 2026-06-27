@@ -147,18 +147,85 @@ class Renderer:
         self.jerry_last_action = None
         self.jerry_facing_right = True  # Default facing right
 
-        # Tải sprites Tom
-        self.tom_sprites = []
+        # Tải sprites Tom - Standing
+        self.tom_standing_sprites = []
         tom_standing_dir = os.path.join(self.assets_dir, "characters", "tom", "Standing")
         if os.path.exists(tom_standing_dir):
-            tom_files = sorted(glob.glob(os.path.join(tom_standing_dir, "*.png")))
+            tom_files = sorted(
+                [f for f in glob.glob(os.path.join(tom_standing_dir, "*.png"))
+                 if "East" not in f and "Up" not in f and "Down" not in f]
+            )
+            if not tom_files:
+                tom_files = sorted(glob.glob(os.path.join(tom_standing_dir, "*.png")))
             for f in tom_files:
                 try:
                     img = pygame.image.load(f).convert_alpha()
                     img = pygame.transform.scale(img, (self.cell_size * 2 - 4, self.cell_size * 2 - 4))
-                    self.tom_sprites.append(img)
+                    self.tom_standing_sprites.append(img)
                 except Exception as e:
-                    print(f"[Renderer Warning] Loi tai sprite Tom {f}: {e}")
+                    print(f"[Renderer Warning] Loi tai sprite Tom Standing {f}: {e}")
+
+        # Tải sprites Tom - Running
+        self.tom_running_sprites = []
+        tom_running_dir = os.path.join(self.assets_dir, "characters", "tom", "Running")
+        if os.path.exists(tom_running_dir):
+            tom_files = sorted(
+                [f for f in glob.glob(os.path.join(tom_running_dir, "*.png"))
+                 if "East" not in f and "Up" not in f and "Down" not in f]
+            )
+            if not tom_files:
+                tom_files = sorted(glob.glob(os.path.join(tom_running_dir, "*.png")))
+            for f in tom_files:
+                try:
+                    img = pygame.image.load(f).convert_alpha()
+                    img = pygame.transform.scale(img, (self.cell_size * 2 - 4, self.cell_size * 2 - 4))
+                    self.tom_running_sprites.append(img)
+                except Exception as e:
+                    print(f"[Renderer Warning] Loi tai sprite Tom Running {f}: {e}")
+
+        # Dự phòng cho code cũ
+        self.tom_sprites = self.tom_standing_sprites if self.tom_standing_sprites else self.tom_running_sprites
+
+        # Tải sprites Tom có hướng (Đông/Lên/Xuống)
+        self.tom_standing_east = None
+        self.tom_standing_up = None
+        self.tom_standing_down = None
+        self.tom_running_east = []
+        self.tom_running_up = []
+        self.tom_running_down = []
+        
+        tom_dir = os.path.join(self.assets_dir, "characters", "tom")
+        tom_standing_dir = os.path.join(tom_dir, "Standing")
+        tom_running_dir = os.path.join(tom_dir, "Running")
+        
+        if os.path.exists(tom_standing_dir):
+            try:
+                p_east = os.path.join(tom_standing_dir, "Tom_Standing_East.png")
+                if os.path.exists(p_east):
+                    self.tom_standing_east = pygame.transform.scale(pygame.image.load(p_east).convert_alpha(), (self.cell_size * 2 - 4, self.cell_size * 2 - 4))
+                p_up = os.path.join(tom_standing_dir, "Tom_Standing_Up.png")
+                if os.path.exists(p_up):
+                    self.tom_standing_up = pygame.transform.scale(pygame.image.load(p_up).convert_alpha(), (self.cell_size * 2 - 4, self.cell_size * 2 - 4))
+                p_down = os.path.join(tom_standing_dir, "Tom_Standing_Down.png")
+                if os.path.exists(p_down):
+                    self.tom_standing_down = pygame.transform.scale(pygame.image.load(p_down).convert_alpha(), (self.cell_size * 2 - 4, self.cell_size * 2 - 4))
+            except Exception as e:
+                print(f"[Renderer Warning] Loi load Tom standing huong: {e}")
+
+        if os.path.exists(tom_running_dir):
+            try:
+                for i in range(1, 5):
+                    pe = os.path.join(tom_running_dir, f"Tom_Running_East_{i}.png")
+                    if os.path.exists(pe):
+                        self.tom_running_east.append(pygame.transform.scale(pygame.image.load(pe).convert_alpha(), (self.cell_size * 2 - 4, self.cell_size * 2 - 4)))
+                    pu = os.path.join(tom_running_dir, f"Tom_Running_Up_{i}.png")
+                    if os.path.exists(pu):
+                        self.tom_running_up.append(pygame.transform.scale(pygame.image.load(pu).convert_alpha(), (self.cell_size * 2 - 4, self.cell_size * 2 - 4)))
+                    pd = os.path.join(tom_running_dir, f"Tom_Running_Down_{i}.png")
+                    if os.path.exists(pd):
+                        self.tom_running_down.append(pygame.transform.scale(pygame.image.load(pd).convert_alpha(), (self.cell_size * 2 - 4, self.cell_size * 2 - 4)))
+            except Exception as e:
+                print(f"[Renderer Warning] Loi load Tom running huong: {e}")
 
         # Tải sprites Spike
         self.spike_sprites = []
@@ -585,11 +652,91 @@ class Renderer:
                         oy + epos[0] * self.cell_size + self.cell_size // 2
                     )
 
-                if etype == 'tom' and self.tom_sprites:
-                    frame_idx = (pygame.time.get_ticks() // 150) % len(self.tom_sprites)
-                    sprite = self.tom_sprites[frame_idx]
-                    sprite_rect = sprite.get_rect(center=enemy_center)
-                    self.screen.blit(sprite, sprite_rect)
+                if etype == 'tom':
+                    # Khởi tạo trạng thái di chuyển của enemy nếu chưa có
+                    if not hasattr(self, 'enemy_last_pos'):
+                        self.enemy_last_pos = {}
+                    if not hasattr(self, 'enemy_dir'):
+                        self.enemy_dir = {}
+                    if not hasattr(self, 'enemy_running_ticks'):
+                        self.enemy_running_ticks = {}
+
+                    # Phát hiện dịch chuyển của enemy qua từng lượt để cập nhật hướng
+                    prev_pos = self.enemy_last_pos.get(eid)
+                    if prev_pos is not None and prev_pos != epos:
+                        dr = epos[0] - prev_pos[0]
+                        dc = epos[1] - prev_pos[1]
+                        if dr > 0:
+                            self.enemy_dir[eid] = 'S'  # Đi xuống
+                        elif dr < 0:
+                            self.enemy_dir[eid] = 'N'  # Đi lên
+                        elif dc > 0:
+                            self.enemy_dir[eid] = 'E'  # Đi sang phải
+                        elif dc < 0:
+                            self.enemy_dir[eid] = 'W'  # Đi sang trái
+                        self.enemy_running_ticks[eid] = pygame.time.get_ticks()
+
+                    self.enemy_last_pos[eid] = epos
+
+                    # Xác định xem hiện tại có đang chạy không (trong vòng 800ms kể từ lần đi cuối)
+                    now = pygame.time.get_ticks()
+                    is_running = (now - self.enemy_running_ticks.get(eid, 0)) < 800
+                    
+                    # Cài đặt hướng quay mặt mặc định về phía Jerry khi bắt đầu game (chưa di chuyển)
+                    if eid not in self.enemy_dir:
+                        if state.jerry_pos[1] < epos[1]:
+                            self.enemy_dir[eid] = 'W'
+                        else:
+                            self.enemy_dir[eid] = 'E'
+                            
+                    edir = self.enemy_dir.get(eid, 'E')
+
+                    # Chọn danh sách sprite hoặc ảnh đơn dựa trên hướng và trạng thái chạy/đứng
+                    sprites = []
+                    flip_x = False
+
+                    if is_running:
+                        if edir == 'E':
+                            sprites = self.tom_running_east
+                        elif edir == 'W':
+                            sprites = self.tom_running_east
+                            flip_x = True
+                        elif edir == 'N':
+                            sprites = self.tom_running_up
+                        elif edir == 'S':
+                            sprites = self.tom_running_down
+
+                        # Dự phòng nếu không có sprite hướng cụ thể
+                        if not sprites:
+                            sprites = self.tom_running_sprites if self.tom_running_sprites else self.tom_sprites
+                            if edir == 'W':
+                                flip_x = True
+                    else:
+                        # Trạng thái đứng yên (chạy hoạt ảnh thở/chớp mắt gồm nhiều frame cho Đông/Tây, và ảnh tĩnh cho Nam/Bắc)
+                        if edir == 'E':
+                            sprites = self.tom_standing_sprites
+                        elif edir == 'W':
+                            sprites = self.tom_standing_sprites
+                            flip_x = True
+                        elif edir == 'N':
+                            sprites = [self.tom_standing_up] if self.tom_standing_up else self.tom_standing_sprites
+                        elif edir == 'S':
+                            sprites = [self.tom_standing_down] if self.tom_standing_down else self.tom_standing_sprites
+
+                        # Dự phòng
+                        if not sprites:
+                            sprites = self.tom_sprites
+                            if edir == 'W':
+                                flip_x = True
+
+                    # Vẽ sprite
+                    if sprites:
+                        frame_idx = (pygame.time.get_ticks() // 150) % len(sprites)
+                        sprite = sprites[frame_idx]
+                        if flip_x:
+                            sprite = pygame.transform.flip(sprite, True, False)
+                        sprite_rect = sprite.get_rect(center=enemy_center)
+                        self.screen.blit(sprite, sprite_rect)
                 elif etype == 'spike' and self.spike_sprites:
                     frame_idx = (pygame.time.get_ticks() // 150) % len(self.spike_sprites)
                     sprite = self.spike_sprites[frame_idx]
