@@ -1,4 +1,4 @@
-﻿import heapq
+import heapq
 
 from agents.base_agent import BaseAgent
 from agents.search_utils import (
@@ -27,20 +27,20 @@ class AStarAgent(BaseAgent):
     def _astar(self, state):
         start, goal = state.jerry_pos, state.cheese_pos
         min_step_cost = self._minimum_step_cost(state)
-        frontier = [(self._heuristic(start, goal, min_step_cost), 0, [start], 0.0)]
+        frontier = [(self._heuristic(start, goal, min_step_cost), 0, 0.0, start, [start])]
         best_cost = {start: 0.0}
-        reached = set()
+        expanded = set()
         counter = 0
 
         while frontier:
-            _, _, path, cost = heapq.heappop(frontier)
-            current = path[-1]
+            _, _, cost, current, path = heapq.heappop(frontier)
+            if cost > best_cost.get(current, float("inf")) or current in expanded:
+                continue
+
+            expanded.add(current)
             self._visited_log.append(current)
             if current == goal:
                 return path
-            if current in reached:
-                continue
-            reached.add(current)
 
             for neighbor in neighbors_without_cat(state, current):
                 new_cost = cost + state.get_cost(neighbor)
@@ -49,7 +49,7 @@ class AStarAgent(BaseAgent):
                 best_cost[neighbor] = new_cost
                 counter += 1
                 priority = new_cost + self._heuristic(neighbor, goal, min_step_cost)
-                heapq.heappush(frontier, (priority, counter, path + [neighbor], new_cost))
+                heapq.heappush(frontier, (priority, counter, new_cost, neighbor, path + [neighbor]))
         return []
 
     _pos_to_action = staticmethod(pos_to_action)

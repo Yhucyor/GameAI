@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from typing import Dict, Iterable, List, Mapping, Sequence, Tuple, TypeVar
 
@@ -10,6 +10,13 @@ Position = Tuple[int, int]
 T = TypeVar("T")
 
 CARDINAL_ACTIONS = (Action.UP, Action.DOWN, Action.LEFT, Action.RIGHT)
+
+OPPOSITE_ACTION = {
+    Action.UP: Action.DOWN,
+    Action.DOWN: Action.UP,
+    Action.LEFT: Action.RIGHT,
+    Action.RIGHT: Action.LEFT,
+}
 ACTION_BY_DELTA = {
     delta: action
     for action, delta in ACTION_DELTAS.items()
@@ -78,3 +85,13 @@ def next_unassigned(assignment: Mapping[int, T], max_time: int) -> int | None:
 def clone_domains(domains: Mapping[int, Iterable[Position]]) -> Dict[int, List[Position]]:
     return {time: list(values) for time, values in domains.items()}
 
+
+def local_search_neighbors(state, pos: Position) -> List[Position]:
+    neighbors = neighbors_without_cat(state, pos)
+    reverse_action = OPPOSITE_ACTION.get(getattr(state, "last_action", None))
+    if reverse_action is None:
+        return neighbors
+
+    previous_pos = apply_grid_action(pos, reverse_action, state.walls, state.grid_size)
+    filtered = [neighbor for neighbor in neighbors if neighbor != previous_pos]
+    return filtered or neighbors
