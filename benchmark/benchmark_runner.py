@@ -18,12 +18,12 @@ from core.ai_evaluator import AIEvaluator
 import pygame
 from ui.renderer import Renderer
 from ui.visualizer import Visualizer
-from agents.algorithms.group_1_2_search.bfs_agent import BFSAgent
-from agents.algorithms.group_1_2_search.dfs_agent import DFSAgent
-from agents.algorithms.group_1_2_search.ucs_agent import UCSAgent
-from agents.algorithms.group_1_2_search.a_star_agent import AStarAgent
-from agents.algorithms.group_1_2_search.greedy_agent import GreedyAgent
-from agents.algorithms.group_1_2_search.idastar_agent import IDAStarAgent
+from agents.algorithms.group_1_uninformed_search.bfs_agent import BFSAgent
+from agents.algorithms.group_1_uninformed_search.dfs_agent import DFSAgent
+from agents.algorithms.group_1_uninformed_search.ucs_agent import UCSAgent
+from agents.algorithms.group_2_informed_search.a_star_agent import AStarAgent
+from agents.algorithms.group_2_informed_search.greedy_agent import GreedyAgent
+from agents.algorithms.group_2_informed_search.idastar_agent import IDAStarAgent
 from agents.algorithms.group_3_local_search.simple_hill_climbing_agent import HillClimbingAgent
 from agents.algorithms.group_3_local_search.simulated_annealing_agent import SimulatedAnnealingAgent
 from agents.algorithms.group_3_local_search.local_beam_search_agent import LocalBeamSearchAgent
@@ -36,7 +36,67 @@ from agents.algorithms.group_6_adversarial_search.alpha_beta_agent import AlphaB
 from agents.algorithms.group_6_adversarial_search.expectimax_agent import ExpectimaxAgent
 from agents.algorithms.group_4_complex_environments.partial_observable_agent import PartialObservableAgent
 from agents.algorithms.group_4_complex_environments.no_observation_agent import NoObservationAgent
-from core.action import Action
+
+LOCAL_SEARCH_ALGORITHMS = {"Hill Climbing", "Simulated Annealing", "Local Beam Search"}
+LOCAL_SEARCH_MAX_STEPS = 200
+LOCAL_SEARCH_MAX_REVISITS = 4
+
+
+class BenchmarkResult:
+    def __init__(self, algorithm, group, path, visited, success, elapsed_ms, history_states=None, initial_state=None):
+        self.algorithm = algorithm
+        self.group = group
+        self.path = tuple(path)
+        self.visited = tuple(visited)
+        self.success = success
+        self.elapsed_ms = elapsed_ms
+        self.history_states = tuple(history_states) if history_states else None
+        self.initial_state = initial_state
+
+def _run_replanning_local_search(algo_name, initial_state, engine, seed=0, max_steps=LOCAL_SEARCH_MAX_STEPS):
+    """Repeat local planning on the benchmark map, moving one chosen step each time."""
+    current_state = initial_state
+    full_path = [current_state.jerry_pos]
+    visited_log = []
+    history_states = [current_state]
+    total_elapsed_ms = 0.0
+    position_visits = {}
+
+    for step in range(max_steps):
+        if current_state.is_win() or current_state.is_lose():
+            break
+
+        current_pos = current_state.jerry_pos
+        position_visits[current_pos] = position_visits.get(current_pos, 0) + 1
+        if position_visits[current_pos] > LOCAL_SEARCH_MAX_REVISITS:
+            break
+
+        result = AIEvaluator.run(algo_name, current_state, engine, seed=seed + step)
+        total_elapsed_ms += result.elapsed_ms
+        visited_log.extend(result.visited or ())
+
+        local_path = list(result.path or ())
+        if len(local_path) < 2 or local_path[0] != current_pos:
+            break
+
+        target_pos = local_path[1]
+        if target_pos == current_pos or target_pos not in current_state.get_neighbors(current_pos):
+            break
+
+        current_state = current_state.apply_jerry_state(target_pos).advance_turn()
+        full_path.append(current_state.jerry_pos)
+        history_states.append(current_state)
+
+    return BenchmarkResult(
+        algorithm=algo_name,
+        group="Local Search",
+        path=full_path,
+        visited=visited_log,
+        success=current_state.is_win(),
+        elapsed_ms=total_elapsed_ms,
+        history_states=history_states,
+        initial_state=initial_state,
+    )
 
 def show_final_results_screen(results, renderer):
     """Hiển thị màn hình tổng kết các thuật toán."""
@@ -152,28 +212,44 @@ def run_benchmark():
         success_count = 0
         
         for i in range(num_runs):
-            # Gọi thẳng vào AIEvaluator (giống hệt Game chính)
-            result = AIEvaluator.run(name, initial_state, engine)
+            if name in LOCAL_SEARCH_ALGORITHMS:
+                result = _run_replanning_local_search(name, initial_state, engine, seed=i)
+            else:
+                result = AIEvaluator.run(name, initial_state, engine, seed=i)
+
             path = list(result.path) if result.path else []
             exec_time_ms = result.elapsed_ms
             nodes_expanded = len(result.visited) if result.visited else 0
-            
-            # Tính Success: đường đi kết thúc ở miếng phô mai
-            success = bool(path and len(path) > 0 and path[-1] == initial_state.cheese_pos)
-            
+            success = result.success
+
             total_time += exec_time_ms
             total_nodes += nodes_expanded
-            
+
             if success:
                 success_count += 1
-                total_path_len += len(path) - 1 # Không tính node bắt đầu
-                
-            # Chỉ hiển thị animation ở lần chạy cuối cùng để tiết kiệm thời gian
+                total_path_len += len(path) - 1
+
             if i == num_runs - 1:
                 visited_log = list(result.visited) if result.visited else []
-                # Tự động đóng sau khi hoàn thành
-                visualizer.animate_search(initial_state, visited_log, path, name, success, clock, auto_close=True, time_ms=exec_time_ms, history_states=result.history_states, algo_group=result.group)
-
+                animation_state = getattr(result, "initial_state", initial_state)
+                animation_level = 6
+                animation_map = os.path.join(
+                    os.path.dirname(__file__), '..', 'src', 'maps', 'levels', f'level_{animation_level}.json'
+                )
+                renderer.load_level_assets(animation_level)
+                renderer.load_tile_grid_from_map(animation_map)
+                visualizer.animate_search(
+                    animation_state,
+                    visited_log,
+                    path,
+                    name,
+                    success,
+                    clock,
+                    auto_close=True,
+                    time_ms=exec_time_ms,
+                    history_states=result.history_states,
+                    algo_group=result.group,
+                )
         # Tính trung bình
         avg_time = total_time / num_runs
         avg_nodes = total_nodes / num_runs
