@@ -175,6 +175,19 @@ class Renderer:
 
     def load_level_assets(self, level_id):
         """Tai background va tile sprites rieng cho tung level."""
+        # Sao chép các file ảnh sang tiles nếu chưa có
+        for asset_name in ["chair_below", "chair_left", "chair_right", "clock_sand"]:
+            src_path = os.path.join(self.assets_dir, "maps", "living_room", "living_room", f"{asset_name}.png")
+            dst_path = os.path.join(self.assets_dir, "tiles", f"{asset_name}_tile.png")
+            if os.path.exists(src_path) and not os.path.exists(dst_path):
+                import shutil
+                try:
+                    os.makedirs(os.path.dirname(dst_path), exist_ok=True)
+                    shutil.copy(src_path, dst_path)
+                    print(f"[Renderer] Da sao chep {asset_name}.png sang tiles.")
+                except Exception as e:
+                    print(f"[Renderer Warning] Khong the sao chep {asset_name}: {e}")
+
         if self.current_level_id == level_id:
             return  # Da tai roi
         self.current_level_id = level_id
@@ -184,10 +197,19 @@ class Renderer:
         # Load extracted sprites
         tiles_dir = os.path.join(self.assets_dir, 'tiles')
         if os.path.exists(tiles_dir):
+            if not hasattr(self, 'orig_tile_imgs'):
+                self.orig_tile_imgs = {}
             for filename in os.listdir(tiles_dir):
                 if filename.endswith('.png'):
                     name = filename.replace('_tile.png', '').replace('.png', '')
                     img = pygame.image.load(os.path.join(tiles_dir, filename)).convert_alpha()
+                    
+                    # Tự động cắt bỏ lề trong suốt (transparent padding) để các sprite vừa khít với ô lưới
+                    bbox = img.get_bounding_rect()
+                    if bbox.width > 0 and bbox.height > 0:
+                        img = img.subsurface(bbox).copy()
+                        
+                    self.orig_tile_imgs[name] = img.copy()
                     self.level_tile_imgs[name] = pygame.transform.scale(img, (self.cell_size, self.cell_size))
         
         # Bang mau rieng cho tung level
@@ -312,13 +334,36 @@ class Renderer:
 
     def draw_walkable_tile(self, rect, cost, is_level_3, tile_name=None):
         """Ve o duong di, co tich hop sprite rieng."""
+        # Tính toán tọa độ ô lưới thực tế
+        c = (rect.left - self.left_panel_width) // max(self.cell_size, 1)
+        r = rect.top // max(self.cell_size, 1)
+        
         # Chon mau ban co (2 mau xen ke)
-        col = rect.left // max(rect.width, 1)
-        row = rect.top // max(rect.height, 1)
-        if (col + row) % 2 == 0:
+        if (c + r) % 2 == 0:
             self.screen.blit(self._floor_tile_1, rect.topleft)
         else:
             self.screen.blit(self._floor_tile_2, rect.topleft)
+            
+        # Sử dụng 1 hình ảnh stairs duy nhất cho cụm cầu thang 2x1 của Level 2
+        if self.current_level_id == 2 and tile_name == 'stairs' and r == 1 and 10 <= c <= 11:
+            if 'stairs' in self.level_tile_imgs:
+                if c == 10:
+                    # Vẽ nền sàn cho cả cụm 2x1 trước
+                    for dc in range(2):
+                        bg_rect = pygame.Rect(rect.left + dc * self.cell_size, rect.top, self.cell_size, self.cell_size)
+                        if ((c + dc) + r) % 2 == 0:
+                            self.screen.blit(self._floor_tile_1, bg_rect.topleft)
+                        else:
+                            self.screen.blit(self._floor_tile_2, bg_rect.topleft)
+                    
+                    # Vẽ cầu thang lớn đè lên (kích thước 2x1)
+                    orig_img = getattr(self, 'orig_tile_imgs', {}).get('stairs', self.level_tile_imgs['stairs'])
+                    large_stairs = pygame.transform.scale(
+                        orig_img, 
+                        (2 * self.cell_size, self.cell_size)
+                    )
+                    self.screen.blit(large_stairs, rect.topleft)
+                return
             
         # Draw the specific tile sprite if it matches a JSON mapped name directly
         if tile_name and tile_name in self.level_tile_imgs:
@@ -429,7 +474,7 @@ class Renderer:
         """Ve trang thai tinh hien tai cua luoi len man hinh."""
         is_level_3 = (self.current_level_id == 3)
         ox = self.left_panel_width  # offset X cho grid (bảng trái)
-        oy = 0  # offset Y cho grid
+        oy = 0  # offset Y cho grid (bắt đầu từ trên cùng)
 
         self.screen.fill(COLORS['background'])
         
@@ -885,6 +930,7 @@ class Renderer:
         display_text = self.jerry_thought[:chars_shown]
         thought_surf = self.font_thought.render(f'"{display_text}"', True, (180, 200, 180))
         self.screen.blit(thought_surf, (ox + 80, panel_y + 8))
+        panel_y = panel_y  # used above
 
         # (Removed hint as per request)
 
@@ -892,12 +938,92 @@ class Renderer:
         """Ve o tuong/chuong ngai vat bang sprite hoac fallback."""
         lvl = self.current_level_id
         
+        # Kiểm tra nếu ô này nằm trong cụm ghế 4x2 hoặc lò sưởi 5x2 của Level 2
+        if lvl == 2 and hasattr(self, 'tile_grid') and (r, c) in self.tile_grid:
+            tile_name = self.tile_grid[(r, c)]
+            if tile_name == 'chair' and r in [8, 9] and 5 <= c <= 9:
+                if 'chair_below' in self.level_tile_imgs:
+                    if r == 8 and c == 5:
+                        # Vẽ nền sàn cho cả cụm 5x2 trước
+                        for dr in range(2):
+                            for dc in range(5):
+                                bg_rect = pygame.Rect(rect.left + dc * self.cell_size, rect.top + dr * self.cell_size, self.cell_size, self.cell_size)
+                                self._draw_bg_tile(bg_rect)
+                        
+                        # Vẽ ghế lớn đè lên
+                        orig_img = getattr(self, 'orig_tile_imgs', {}).get('chair_below', self.level_tile_imgs['chair_below'])
+                        large_chair = pygame.transform.scale(
+                            orig_img, 
+                            (5 * self.cell_size, 2 * self.cell_size)
+                        )
+                        self.screen.blit(large_chair, rect.topleft)
+                    return
+            elif tile_name == 'stove_pipe' and r in [1, 2] and 5 <= c <= 9:
+                if 'stove_pipe' in self.level_tile_imgs:
+                    if r == 1 and c == 5:
+                        # Vẽ nền sàn cho cả cụm 5x2 trước
+                        for dr in range(2):
+                            for dc in range(5):
+                                bg_rect = pygame.Rect(rect.left + dc * self.cell_size, rect.top + dr * self.cell_size, self.cell_size, self.cell_size)
+                                self._draw_bg_tile(bg_rect)
+                        
+                        # Vẽ lò sưởi lớn đè lên
+                        orig_img = getattr(self, 'orig_tile_imgs', {}).get('stove_pipe', self.level_tile_imgs['stove_pipe'])
+                        large_stove = pygame.transform.scale(
+                            orig_img, 
+                            (5 * self.cell_size, 2 * self.cell_size)
+                        )
+                        self.screen.blit(large_stove, rect.topleft)
+                    return
+            elif tile_name == 'piano' and r in [4, 5, 6, 7] and c == 13:
+                if 'piano' in self.level_tile_imgs:
+                    if r == 4:
+                        # Vẽ nền sàn cho cả cụm 1x4 trước
+                        for dr in range(4):
+                            bg_rect = pygame.Rect(rect.left, rect.top + dr * self.cell_size, self.cell_size, self.cell_size)
+                            self._draw_bg_tile(bg_rect)
+                        
+                        # Vẽ piano lớn đè lên (kích thước 1x4)
+                        orig_img = getattr(self, 'orig_tile_imgs', {}).get('piano', self.level_tile_imgs['piano'])
+                        large_piano = pygame.transform.scale(
+                            orig_img, 
+                            (self.cell_size, 4 * self.cell_size)
+                        )
+                        self.screen.blit(large_piano, rect.topleft)
+                    return
+            elif tile_name == 'wall_clock' and r in [1, 2] and c in [3, 13]:
+                if 'clock_sand' in self.level_tile_imgs:
+                    if r == 1:
+                        # Vẽ nền sàn cho cả cụm 1x2 trước
+                        for dr in range(2):
+                            bg_rect = pygame.Rect(rect.left, rect.top + dr * self.cell_size, self.cell_size, self.cell_size)
+                            self._draw_bg_tile(bg_rect)
+                        
+                        # Vẽ đồng hồ cát lớn đè lên (kích thước 1x2)
+                        orig_img = getattr(self, 'orig_tile_imgs', {}).get('clock_sand', self.level_tile_imgs['clock_sand'])
+                        large_clock = pygame.transform.scale(
+                            orig_img, 
+                            (self.cell_size, 2 * self.cell_size)
+                        )
+                        self.screen.blit(large_clock, rect.topleft)
+                    return
+
         # Luôn vẽ nền sàn (floor) trước để các sprite có nền trong suốt không bị đen
         self._draw_bg_tile(rect)
         
         # Check tile_grid for the tile name at this position
         if hasattr(self, 'tile_grid') and (r, c) in self.tile_grid:
             tile_name = self.tile_grid[(r, c)]
+            
+            # Sử dụng ghế hướng trái (chair_left) hoặc hướng phải (chair_right) cho cụm ghế hai bên thảm
+            if lvl == 2 and tile_name == 'chair' and r in [4, 5, 6]:
+                if c == 3 and 'chair_left' in self.level_tile_imgs:
+                    self.screen.blit(self.level_tile_imgs['chair_left'], rect.topleft)
+                    return
+                elif c == 11 and 'chair_right' in self.level_tile_imgs:
+                    self.screen.blit(self.level_tile_imgs['chair_right'], rect.topleft)
+                    return
+            
             if tile_name in self.level_tile_imgs:
                 self.screen.blit(self.level_tile_imgs[tile_name], rect.topleft)
                 return
@@ -907,12 +1033,6 @@ class Renderer:
             # Living room assets
             if 'cabinet' in self.level_tile_imgs and (r, c) in [(1, 3), (1, 13)]:
                 self.screen.blit(self.level_tile_imgs['cabinet'], rect.topleft)
-                return
-            elif 'sofa' in self.level_tile_imgs and c == 3 and r in [4, 5, 6]:
-                self.screen.blit(self.level_tile_imgs['sofa'], rect.topleft)
-                return
-            elif 'sofa' in self.level_tile_imgs and c == 11 and r in [4, 5, 6]:
-                self.screen.blit(self.level_tile_imgs['sofa'], rect.topleft)
                 return
         elif lvl == 5 and 'bush' in self.level_tile_imgs:
             self.screen.blit(self.level_tile_imgs['bush'], rect.topleft)
@@ -994,6 +1114,7 @@ class Renderer:
     def draw_visited_cells(self, visited_cells: list, flip=True):
         """Chức năng vẽ đè các màu sắc loang mờ nhạt dần lên các ô đã duyệt qua."""
         ox = self.left_panel_width  # offset X cho grid
+        oy = 0                      # offset Y cho grid (bắt đầu từ trên cùng)
         total = len(visited_cells)
         for i, (r, c) in enumerate(visited_cells):
             if (r, c) == visited_cells[-1]: 
@@ -1004,7 +1125,7 @@ class Renderer:
                          
             surf = pygame.Surface((self.cell_size, self.cell_size), pygame.SRCALPHA)
             surf.fill(color)
-            self.screen.blit(surf, (ox + c * self.cell_size, r * self.cell_size))
+            self.screen.blit(surf, (ox + c * self.cell_size, oy + r * self.cell_size))
             
         if flip:
             pygame.display.flip()
@@ -1015,10 +1136,11 @@ class Renderer:
             return
         
         ox = self.left_panel_width  # offset X cho grid
+        oy = 0                      # offset Y cho grid (bắt đầu từ trên cùng)
         points = []
         for r, c in path:
             center_x = ox + c * self.cell_size + self.cell_size // 2
-            center_y = r * self.cell_size + self.cell_size // 2
+            center_y = oy + r * self.cell_size + self.cell_size // 2
             points.append((center_x, center_y))
             
         pygame.draw.lines(self.screen, (76, 175, 80), False, points, 5)
