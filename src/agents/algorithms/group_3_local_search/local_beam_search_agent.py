@@ -1,11 +1,11 @@
-﻿import random
+import random
 
 from agents.base_agent import BaseAgent
-from agents.search_utils import first_step_action, manhattan, neighbors_without_cat, pos_to_action
+from agents.search_utils import first_step_action, local_search_neighbors, manhattan, pos_to_action
 
 
 class LocalBeamSearchAgent(BaseAgent):
-    def __init__(self, k=5, max_steps=1, seed=0):
+    def __init__(self, k=5, max_steps=6, seed=0):
         self.k = k
         self.max_steps = max_steps
         self._rng = random.Random(seed)
@@ -23,64 +23,48 @@ class LocalBeamSearchAgent(BaseAgent):
     def _manhattan_distance(self, pos1, pos2):
         return manhattan(pos1, pos2)
 
+    def _score(self, pos, goal):
+        return self._manhattan_distance(pos, goal)
+
+    def _best_states(self, states, goal):
+        decorated = [
+            (self._score(pos, goal), self._rng.random(), pos, path)
+            for pos, path in states
+        ]
+        decorated.sort()
+        return [(pos, path) for _, _, pos, path in decorated[: self.k]]
+
     def _local_beam_search(self, state):
         start, goal = state.jerry_pos, state.cheese_pos
         current_states = [(start, [start])]
-        seen_starts = {start}
+        self._visited_log.append(start)
 
-        attempts = 0
-        while len(current_states) < self.k and attempts < self.k * 50:
-            attempts += 1
-            current = start
-            path = [start]
-            for _ in range(self._rng.randint(1, 6)):
-                choices = [n for n in sorted(neighbors_without_cat(state, current)) if n not in path]
-                if not choices:
-                    break
-                current = self._rng.choice(choices)
-                path.append(current)
-            if current not in seen_starts:
-                seen_starts.add(current)
-                current_states.append((current, path))
-
-        if len(current_states) < self.k:
-            for neighbor in neighbors_without_cat(state, start):
-                if neighbor not in seen_starts:
-                    seen_starts.add(neighbor)
-                    current_states.append((neighbor, [start, neighbor]))
-                    if len(current_states) == self.k:
-                        break
-
-        for current, path in current_states:
-            self._visited_log.append(current)
-            if current == goal:
-                return path
+        if start == goal:
+            return [start]
 
         for _ in range(self.max_steps):
-            neighbor_states = {}
+            successors = {}
             for current, path in current_states:
-                for neighbor in neighbors_without_cat(state, current):
-                    if neighbor in path:
-                        continue
+                for neighbor in local_search_neighbors(state, current):
                     candidate = path + [neighbor]
-                    previous = neighbor_states.get(neighbor)
+                    previous = successors.get(neighbor)
                     if previous is None or len(candidate) < len(previous):
-                        neighbor_states[neighbor] = candidate
+                        successors[neighbor] = candidate
 
-            if not neighbor_states:
+            if not successors:
                 break
 
-            expanded = list(neighbor_states.items())
+            expanded = [(neighbor, path) for neighbor, path in successors.items()]
             for neighbor, _ in expanded:
                 self._visited_log.append(neighbor)
-            for neighbor, path in expanded:
                 if neighbor == goal:
-                    return path
+                    return successors[neighbor]
 
-            expanded.sort(key=lambda item: (self._manhattan_distance(item[0], goal), item[0]))
-            current_states = expanded[: self.k]
+            current_states = self._best_states(expanded, goal)
 
-        current_states.sort(key=lambda item: (self._manhattan_distance(item[0], goal), item[0]))
-        return current_states[0][1]
+        if not current_states:
+            return [start]
+        _, chosen_path = self._rng.choice(current_states)
+        return chosen_path
 
     _pos_to_action = staticmethod(pos_to_action)

@@ -1,6 +1,7 @@
 import sys
 import os
 import time
+from dataclasses import replace
 import pandas as pd
 import matplotlib.pyplot as plt
 
@@ -13,6 +14,7 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 's
 
 from core.game_engine import GameEngine
 from core.ai_evaluator import AIEvaluator
+from agents.search_utils import pos_to_action
 
 # Import các thuật toán
 import pygame
@@ -83,7 +85,7 @@ def _run_replanning_local_search(algo_name, initial_state, engine, seed=0, max_s
         if target_pos == current_pos or target_pos not in current_state.get_neighbors(current_pos):
             break
 
-        current_state = current_state.apply_jerry_state(target_pos).advance_turn()
+        current_state = replace(current_state.apply_jerry_state(target_pos).advance_turn(), last_action=pos_to_action(current_pos, target_pos))
         full_path.append(current_state.jerry_pos)
         history_states.append(current_state)
 
