@@ -22,10 +22,7 @@ class AIEvaluator:
     def _is_success(state, engine, path, spec=None) -> bool:
         if not path:
             return False
-        goal = path[-1]
-        if goal == state.cheese_pos:
-            return True
-        return engine is not None and engine.door_pos is not None and goal == engine.door_pos
+        return path[-1] == state.cheese_pos
 
     @staticmethod
     def _simulate_adversarial(agent, state, engine, max_steps=30):

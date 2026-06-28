@@ -791,14 +791,7 @@ class AppController:
                     self._draw_ai_stats_panel(anim)
 
                 
-                # Vẽ cánh cửa (offset bởi left_panel và hud_height)
-                if hasattr(self.engine, 'door_pos') and self.engine.door_pos is not None:
-                    ox = self.renderer.left_panel_width
-                    oy = self.renderer.hud_height
-                    door_rect = pygame.Rect(ox + self.engine.door_pos[1] * self.renderer.cell_size, 
-                                            oy + self.engine.door_pos[0] * self.renderer.cell_size, 
-                                            self.renderer.cell_size, self.renderer.cell_size)
-                    self.renderer.draw_door(door_rect)
+
                 
                 # Banner thông báo giữa màn hình
                 if message:
