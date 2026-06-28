@@ -1,4 +1,4 @@
-﻿from typing import Optional, Tuple
+from typing import Optional, Tuple
 
 from agents.algorithms.group_6_adversarial_search.base import AdversarialAgentBase
 from core.action import Action
@@ -30,8 +30,12 @@ class MinimaxAgent(AdversarialAgentBase):
             return self._evaluate(state), None
 
         boss_idx, (_, boss_type, boss_pos, _) = boss_entry
+        moves = self._get_valid_moves(boss_pos, state, boss_type)
+        if not moves:
+            return self._evaluate(state), None
+
         best_score = float("inf")
-        for move in self._get_valid_moves(boss_pos, state, boss_type):
+        for move in moves:
             score, _ = self._minimax(self._apply_boss_move(state, boss_idx, move), depth - 1, True)
             best_score = min(best_score, score)
         return best_score, None

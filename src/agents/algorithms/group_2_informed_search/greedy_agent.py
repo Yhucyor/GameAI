@@ -1,7 +1,7 @@
-﻿import heapq
+import heapq
 
 from agents.base_agent import BaseAgent
-from agents.search_utils import first_step_action, manhattan, pos_to_action
+from agents.search_utils import first_step_action, manhattan, neighbors_without_cat, pos_to_action
 
 
 class GreedyAgent(BaseAgent):
@@ -17,25 +17,25 @@ class GreedyAgent(BaseAgent):
 
     def _greedy(self, state):
         start, goal = state.jerry_pos, state.cheese_pos
-        frontier = [(self._heuristic(start, goal), 0, [start])]
-        visited = {start}
+        frontier = [(self._heuristic(start, goal), 0, start, [start])]
+        reached = {start}
         counter = 0
 
         while frontier:
-            _, _, path = heapq.heappop(frontier)
-            current = path[-1]
+            _, _, current, path = heapq.heappop(frontier)
             self._visited_log.append(current)
             if current == goal:
                 return path
 
-            for neighbor in state.get_neighbors(current):
-                if neighbor not in visited:
-                    visited.add(neighbor)
-                    counter += 1
-                    heapq.heappush(
-                        frontier,
-                        (self._heuristic(neighbor, goal), counter, path + [neighbor]),
-                    )
+            for neighbor in neighbors_without_cat(state, current):
+                if neighbor in reached:
+                    continue
+                reached.add(neighbor)
+                counter += 1
+                heapq.heappush(
+                    frontier,
+                    (self._heuristic(neighbor, goal), counter, neighbor, path + [neighbor]),
+                )
         return []
 
     _pos_to_action = staticmethod(pos_to_action)

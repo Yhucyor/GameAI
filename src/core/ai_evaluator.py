@@ -71,6 +71,7 @@ class AIEvaluator:
         start = time.perf_counter()
         path = []
         visited = []
+        actions = []
         history_states = None
         error = None
 
@@ -100,6 +101,7 @@ class AIEvaluator:
                 )
                 if path and path[0] != state.jerry_pos:
                     path = [state.jerry_pos, *path]
+            actions = (getattr(agent, "_current_actions", None) or getattr(agent, "current_actions", None) or [])
             visited = agent.get_visited_log() or []
         except AlgorithmUnavailableError as exc:
             error = str(exc)
@@ -118,6 +120,7 @@ class AIEvaluator:
             path_cost=AIEvaluator._path_cost(state, path),
             error=error,
             history_states=tuple(history_states) if history_states else None,
+            actions=tuple(actions),
         )
 
     @staticmethod

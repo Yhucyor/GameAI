@@ -66,8 +66,10 @@ class AppController:
         
         # Lưu đường đi tìm được từ AI (để dùng cho F4)
         self.ai_path = None
+        self.ai_actions = []
         self.auto_follow_enabled = False
         self.auto_follow_index = 0
+        self.auto_action_index = 0
         self.ai_anim = None
         
         self.level_algos = {
@@ -220,8 +222,10 @@ class AppController:
         self.sound_manager.play_music("bgm_chase.mp3", loops=-1, volume=0.25)
         
         self.ai_path = None
+        self.ai_actions = []
         self.ai_anim = None
         self.auto_follow_enabled = False
+        self.auto_action_index = 0
         if self.renderer:
             self.renderer.set_auto_mode_status("")
         self._update_algorithm_for_level(self.selected_level)
@@ -362,8 +366,10 @@ class AppController:
     def _store_ai_result(self, result):
         followable = self._is_followable_ai_result(result)
         self.ai_path = list(result.path) if followable else None
+        self.ai_actions = list(getattr(result, "actions", ()) or ()) if followable else []
         if followable:
             self.auto_follow_index = 0
+            self.auto_action_index = 0
         return followable
 
     @staticmethod
@@ -504,7 +510,18 @@ class AppController:
                     if getattr(self, 'ai_anim', None) and self.ai_anim.get('status') == "SCANNING":
                         action = Action.STAY
                     elif getattr(self, 'ai_path', None) and len(self.ai_path) > 0:
-                        if self.auto_follow_index < len(self.ai_path):
+                        if self.selected_level == 4 and getattr(self, "ai_actions", None):
+                            if self.auto_action_index >= len(self.ai_actions):
+                                if not self.engine.state.is_win():
+                                    self._trigger_ai_search_with_anim(instant=True)
+                                else:
+                                    self.auto_follow_enabled = False
+                                    if self.renderer:
+                                        self.renderer.set_auto_mode_status("")
+                            else:
+                                action = self.ai_actions[self.auto_action_index]
+                                print(f"[Auto] Action plan: index={self.auto_action_index}, current={self.engine.state.jerry_pos}, action={action}")
+                        elif self.auto_follow_index < len(self.ai_path):
                             target_pos = self.ai_path[self.auto_follow_index]
                             current_pos = self.engine.state.jerry_pos
                             
@@ -539,14 +556,16 @@ class AppController:
                                 col_diff = target_pos[1] - current_pos[1]
                                 
                                 if self.selected_level == 4:
-                                    # Trong Map 4, nếu khác cột thì ưu tiên di chuyển ngang (kể cả trên không)
-                                    # Nếu rơi lố (cao hơn target) thì thả trôi (STAY).
-                                    if col_diff < 0:
+                                    if row_diff < 0 and col_diff < 0:
+                                        action = Action.JUMP_LEFT
+                                    elif row_diff < 0 and col_diff > 0:
+                                        action = Action.JUMP_RIGHT
+                                    elif row_diff < 0:
+                                        action = Action.JUMP
+                                    elif col_diff < 0:
                                         action = Action.LEFT
                                     elif col_diff > 0:
                                         action = Action.RIGHT
-                                    elif row_diff < 0:
-                                        action = Action.UP
                                     elif row_diff > 0:
                                         action = Action.STAY
                                 else:
@@ -600,7 +619,11 @@ class AppController:
 
                         if action != Action.STAY:
                             if getattr(self, 'auto_follow_enabled', False):
-                                if self.selected_level == 3:
+                                if self.selected_level == 4:
+                                    self.auto_action_index += 1
+                                    if not self.engine.state.is_win():
+                                        self._trigger_ai_search_with_anim(instant=True)
+                                elif self.selected_level == 3:
                                     self._trigger_ai_search_with_anim()
                             elif getattr(self, 'ai_path', None):
                                 if self.selected_level == 3:
@@ -711,8 +734,10 @@ class AppController:
                                 pygame.time.wait(50)
                         
                         self.ai_path = None
+                        self.ai_actions = []
                         self.ai_anim = None
                         self.auto_follow_enabled = False
+                        self.auto_action_index = 0
                         if self.renderer:
                             self.renderer.set_auto_mode_status("")
                             self.renderer.reset_ai_stats()

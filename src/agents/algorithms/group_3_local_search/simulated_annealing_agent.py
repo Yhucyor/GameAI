@@ -2,7 +2,7 @@ import math
 import random
 
 from agents.base_agent import BaseAgent
-from agents.search_utils import first_step_action, manhattan, neighbors_without_cat, pos_to_action
+from agents.search_utils import first_step_action, local_search_neighbors, manhattan, pos_to_action
 
 
 class SimulatedAnnealingAgent(BaseAgent):
@@ -29,7 +29,7 @@ class SimulatedAnnealingAgent(BaseAgent):
         current = state.jerry_pos
         goal = state.cheese_pos
         path = [current]
-        current_cost = self._manhattan_distance(current, goal)
+        current_value = -self._manhattan_distance(current, goal)
         temperature = self.initial_temperature
         self._visited_log.append(current)
 
@@ -39,12 +39,11 @@ class SimulatedAnnealingAgent(BaseAgent):
             if current == goal:
                 break
 
-            neighbors = sorted(neighbors_without_cat(state, current))
+            neighbors = sorted(local_search_neighbors(state, current))
             if not neighbors:
                 break
             for neighbor in neighbors:
-                if neighbor not in self._visited_log:
-                    self._visited_log.append(neighbor)
+                self._visited_log.append(neighbor)
 
             next_pos = self._rng.choice(neighbors)
             next_cost = self._manhattan_distance(next_pos, goal)
@@ -71,6 +70,9 @@ class SimulatedAnnealingAgent(BaseAgent):
                 next_pos = min(neighbors, key=lambda pos: (self._manhattan_distance(pos, goal), pos))
                 path.append(next_pos)
                 self._visited_log.append(next_pos)
+                break
+
+            temperature *= self.cooling_rate
 
         return path
 

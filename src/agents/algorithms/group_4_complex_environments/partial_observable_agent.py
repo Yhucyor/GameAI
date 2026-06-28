@@ -1,93 +1,190 @@
-﻿import heapq
+import heapq
 from dataclasses import replace
 
 from agents.base_agent import BaseAgent
-from agents.search_utils import manhattan, pos_to_action, within_jump_limit
+from agents.search_utils import manhattan, pos_to_action
 from core.action import Action
 from core.environment import visible_positions
 
 
 class PartialObservableAgent(BaseAgent):
-    """Online replanning with a local sensor and remembered walls."""
+    """Online planning from a belief map built from local percepts."""
+
+    PLATFORMER_ACTIONS = (
+        Action.LEFT,
+        Action.RIGHT,
+        Action.JUMP,
+        Action.JUMP_LEFT,
+        Action.JUMP_RIGHT,
+        Action.DOWN,
+        Action.STAY,
+    )
 
     def __init__(self, vision_radius=None, max_nodes=2000):
         self.vision_radius = vision_radius
         self.max_nodes = max_nodes
         self.known_walls = set()
+        self.known_free = set()
         self.current_path = []
+        self.current_actions = []
         self._current_path = []
+        self._current_actions = []
         self._visited_log = []
 
-    def _update_belief_state(self, state):
+    def _visible_positions(self, state):
         radius = state.vision_radius if self.vision_radius is None else self.vision_radius
-        visible = visible_positions(state.jerry_pos, state.grid_size, radius)
-        self.known_walls.update(pos for pos in visible if pos in state.walls)
+        return visible_positions(state.jerry_pos, state.grid_size, radius)
 
-    def _get_belief_neighbors(self, pos, state):
-        row, column = pos
-        candidates = (
-            (row - 1, column),
-            (row + 1, column),
-            (row, column - 1),
-            (row, column + 1),
-        )
-        return [
-            candidate
-            for candidate in candidates
-            if 0 <= candidate[0] < state.grid_size
-            and 0 <= candidate[1] < state.grid_size
-            and candidate not in self.known_walls
-            and candidate not in state.walls
-            and within_jump_limit(state, pos, candidate)
-        ]
+    def _update_belief_state(self, state):
+        visible = self._visible_positions(state)
+        visible_walls = {pos for pos in visible if pos in state.walls}
+        self.known_walls.update(visible_walls)
+        self.known_free.update(pos for pos in visible if pos not in visible_walls)
+        self.known_free.add(state.jerry_pos)
+        self.known_free.difference_update(self.known_walls)
 
     @staticmethod
     def _heuristic(pos, goal):
         return manhattan(pos, goal)
 
+    @staticmethod
+    def _in_bounds(pos, state):
+        row, column = pos
+        return 0 <= row < state.grid_size and 0 <= column < state.grid_size
+
+    def _is_blocked(self, pos, state, use_true_walls=False):
+        if not self._in_bounds(pos, state):
+            return True
+        walls = state.walls if use_true_walls else self.known_walls
+        return pos in walls
+
+    def _has_ground(self, pos, state, use_true_walls=False):
+        row, column = pos
+        below = (row + 1, column)
+        if below[0] >= state.grid_size:
+            return True
+        if use_true_walls:
+            return below in state.walls
+        if below in self.known_walls:
+            return True
+        if below in self.known_free:
+            return False
+        return True
+
+    def _apply_vertical_motion(self, row, column, velocity_y, state, use_true_walls=False):
+        step = 1 if velocity_y > 0 else -1
+        for _ in range(abs(velocity_y)):
+            next_row = row + step
+            if self._is_blocked((next_row, column), state, use_true_walls):
+                return row, 0
+            row = next_row
+        return row, velocity_y
+
+    def _apply_horizontal_motion(self, row, column, action, state, use_true_walls=False):
+        if action == Action.LEFT:
+            candidate = (row, column - 1)
+        elif action == Action.RIGHT:
+            candidate = (row, column + 1)
+        else:
+            return column
+        return column if self._is_blocked(candidate, state, use_true_walls) else candidate[1]
+
+    def _step_platformer(self, pos, velocity_y, action, state, use_true_walls=False):
+        row, column = pos
+        horizontal = Action.STAY
+
+        if action == Action.UP:
+            action = Action.JUMP
+        elif action == Action.DOWN:
+            velocity_y = max(velocity_y, 1)
+            action = Action.STAY
+        elif action == Action.JUMP_LEFT:
+            horizontal, action = Action.LEFT, Action.JUMP
+        elif action == Action.JUMP_RIGHT:
+            horizontal, action = Action.RIGHT, Action.JUMP
+        elif action in (Action.LEFT, Action.RIGHT):
+            horizontal, action = action, Action.STAY
+
+        if action == Action.JUMP and self._has_ground((row, column), state, use_true_walls):
+            velocity_y = -3
+
+        velocity_y += 1
+        row, velocity_y = self._apply_vertical_motion(row, column, velocity_y, state, use_true_walls)
+        column = self._apply_horizontal_motion(row, column, horizontal, state, use_true_walls)
+        return (row, column), velocity_y
+
+    def _platformer_successors(self, node, state, use_true_walls=False):
+        pos, velocity_y = node
+        for action in self.PLATFORMER_ACTIONS:
+            next_pos, next_velocity = self._step_platformer(pos, velocity_y, action, state, use_true_walls)
+            if next_pos == pos and next_velocity == velocity_y and action != Action.STAY:
+                continue
+            yield action, next_pos, next_velocity
+
     def _replanning_astar(self, state):
-        start, goal = state.jerry_pos, state.cheese_pos
-        frontier = [(self._heuristic(start, goal), 0, start, [start])]
+        start = (state.jerry_pos, state.jerry_velocity_y)
+        goal = state.cheese_pos
+        frontier = [(self._heuristic(state.jerry_pos, goal), 0, 0, start, [state.jerry_pos], [])]
         best_cost = {start: 0}
         counter = 0
 
         while frontier and len(self._visited_log) < self.max_nodes:
-            _, cost, current, path = heapq.heappop(frontier)
-            self._visited_log.append(current)
-            if current == goal:
-                return path
-            if cost > best_cost.get(current, float("inf")):
+            _, cost, _, node, path, actions = heapq.heappop(frontier)
+            if cost > best_cost.get(node, float("inf")):
                 continue
 
-            for neighbor in self._get_belief_neighbors(current, state):
+            current_pos, _ = node
+            self._visited_log.append(current_pos)
+            if current_pos == goal:
+                return path, actions
+
+            for action, next_pos, next_velocity in self._platformer_successors(node, state):
+                next_node = (next_pos, next_velocity)
                 new_cost = cost + 1
-                if new_cost >= best_cost.get(neighbor, float("inf")):
+                if new_cost >= best_cost.get(next_node, float("inf")):
                     continue
-                best_cost[neighbor] = new_cost
+                best_cost[next_node] = new_cost
                 counter += 1
                 heapq.heappush(
                     frontier,
-                    (new_cost + self._heuristic(neighbor, goal), new_cost, neighbor, path + [neighbor]),
+                    (
+                        new_cost + self._heuristic(next_pos, goal),
+                        new_cost,
+                        counter,
+                        next_node,
+                        path + [next_pos],
+                        actions + [action],
+                    ),
                 )
-        return []
+        return [], []
+
+    def _execute_planned_step(self, current, velocity_y, action, planned_next, state):
+        actual_next, actual_velocity = self._step_platformer(current, velocity_y, action, state, use_true_walls=True)
+        if actual_next != planned_next:
+            self.known_walls.add(planned_next)
+            self.known_free.discard(planned_next)
+        return actual_next, actual_velocity
 
     def _search(self, state):
         self.known_walls = set()
+        self.known_free = set()
         self._visited_log = []
+        self._current_actions = []
         current = state.jerry_pos
+        velocity_y = state.jerry_velocity_y
         path = [current]
 
         for _ in range(state.grid_size * state.grid_size * 4):
-            view = replace(state, jerry_pos=current)
+            view = replace(state, jerry_pos=current, jerry_velocity_y=velocity_y)
             self._update_belief_state(view)
-            plan = self._replanning_astar(view)
-            if len(plan) < 2:
+            plan, actions = self._replanning_astar(view)
+            if len(plan) < 2 or not actions:
                 break
-            next_position = plan[1]
-            if next_position in state.walls:
-                self.known_walls.add(next_position)
-                continue
-            current = next_position
+
+            action = actions[0]
+            planned_next = plan[1]
+            current, velocity_y = self._execute_planned_step(current, velocity_y, action, planned_next, state)
+            self._current_actions.append(action)
             path.append(current)
             if current == state.cheese_pos:
                 break
@@ -100,12 +197,17 @@ class PartialObservableAgent(BaseAgent):
         self._update_belief_state(state)
         if self.current_path and self.current_path[0] in self.known_walls:
             self.current_path = []
-        if not self.current_path:
-            path = self._replanning_astar(state)
+            self.current_actions = []
+        if not self.current_actions:
+            path, actions = self._replanning_astar(state)
             self._current_path = path
-            if len(path) < 2:
+            self._current_actions = actions
+            if not actions:
                 return Action.STAY
             self.current_path = path[1:]
-        return pos_to_action(state.jerry_pos, self.current_path.pop(0))
+            self.current_actions = actions
+        if self.current_path:
+            self.current_path.pop(0)
+        return self.current_actions.pop(0)
 
     _pos_to_action = staticmethod(pos_to_action)

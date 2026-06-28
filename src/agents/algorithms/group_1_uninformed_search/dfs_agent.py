@@ -1,4 +1,4 @@
-﻿from agents.base_agent import BaseAgent
+from agents.base_agent import BaseAgent
 from agents.search_utils import first_step_action, pos_to_action
 
 
@@ -12,11 +12,8 @@ class DFSAgent(BaseAgent):
 
     def _dfs(self, state):
         start, goal = state.jerry_pos, state.cheese_pos
-        if start == goal:
-            return [start]
-
         frontier = [[start]]
-        visited = {start}
+        reached = {start}
 
         while frontier:
             path = frontier.pop()
@@ -26,11 +23,8 @@ class DFSAgent(BaseAgent):
                 return path
 
             for neighbor in state.get_neighbors(current):
-                if neighbor == goal:
-                    self._visited_log.append(neighbor)
-                    return path + [neighbor]
-                if neighbor not in visited:
-                    visited.add(neighbor)
+                if neighbor not in reached:
+                    reached.add(neighbor)
                     frontier.append(path + [neighbor])
         return []
 

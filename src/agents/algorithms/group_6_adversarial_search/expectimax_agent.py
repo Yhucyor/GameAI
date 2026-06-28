@@ -1,8 +1,7 @@
-﻿from typing import List, Optional, Tuple
+from typing import List, Optional, Tuple
 
 from agents.algorithms.group_6_adversarial_search.base import AdversarialAgentBase
 from core.action import Action
-from core.boss_logic import BossLogic
 from core.game_state import GameState
 
 
@@ -17,21 +16,8 @@ class ExpectimaxAgent(AdversarialAgentBase):
         moves = self._get_valid_moves(boss_pos, state, etype)
         if not moves:
             return [(boss_pos, 1.0)]
-
-        current_dist = BossLogic.distance_to_jerry(state, etype or "", boss_pos)
-        chase_moves = [
-            move for move in moves
-            if BossLogic.distance_to_jerry(state, etype or "", move) < current_dist
-        ] or moves
-
-        probabilities = {}
-        chase_prob = 0.7 / len(chase_moves)
-        random_prob = 0.3 / len(moves)
-        for move in moves:
-            probabilities[move] = random_prob + (chase_prob if move in chase_moves else 0.0)
-
-        total = sum(probabilities.values())
-        return [(move, probability / total) for move, probability in probabilities.items()]
+        probability = 1.0 / len(moves)
+        return [(move, probability) for move in moves]
 
     def _expectimax(self, state: GameState, depth: int, is_max_turn: bool) -> Tuple[float, Optional[Action]]:
         self._mark_visited(state)
