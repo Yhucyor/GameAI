@@ -527,15 +527,7 @@ class Renderer:
         pygame.draw.circle(self.screen, (230, 160, 5), (cx + 2*r//3, cy), 3)
         pygame.draw.polygon(self.screen, (180, 120, 0), points, 2)
 
-    def draw_door(self, rect):
-        """Vẽ cánh cổng/cánh cửa dịch chuyển phát sáng màu tím."""
-        cx = rect.centerx
-        cy = rect.centery
-        r = self.cell_size // 2 - 4
-        pygame.draw.circle(self.screen, (138, 43, 226), (cx, cy), r, 3)
-        pygame.draw.circle(self.screen, (186, 85, 211), (cx, cy), r - 4, 2)
-        pygame.draw.circle(self.screen, (221, 160, 221), (cx, cy), r - 8, 2)
-        pygame.draw.circle(self.screen, (255, 255, 255), (cx, cy), 3)
+
 
     def draw_state(self, state: GameState, flip=True):
         """Ve trang thai tinh hien tai cua luoi len man hinh."""

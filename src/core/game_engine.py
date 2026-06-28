@@ -1,4 +1,4 @@
-﻿import os
+import os
 import random
 from dataclasses import replace
 
@@ -19,8 +19,6 @@ class GameEngine:
         self.map_dir = os.path.dirname(os.path.abspath(map_file))
         self._rng = random.Random(seed)
         self.enable_wind = enable_wind
-        self.door_pos = None
-        self.door_target = None
         self.spike_patrol_path = []
         self.load_level(map_file)
 
@@ -31,9 +29,6 @@ class GameEngine:
 
         jerry = self._first_entity("jerry")
         cheese = self._first_entity("cheese")
-        door = self._first_entity("door")
-        self.door_pos = self._entity_pos(door, offset_y) if door else None
-        self.door_target = door.properties.get("target_map") if door else None
         self.spike_patrol_path = self._load_spike_patrol_path()
 
         state_grid_size = 15 if self._is_scrolling_level() else max(self.game_map.width, self.game_map.height)
@@ -296,10 +291,6 @@ class GameEngine:
             for enemy_id, enemy_type, position, hp in state.enemies
             if shifted(position)[0] < state.grid_size
         )
-        if self.door_pos is not None:
-            next_door = shifted(self.door_pos)
-            self.door_pos = next_door if next_door[0] < state.grid_size else None
-
         return replace(
             state,
             jerry_pos=next_jerry,
@@ -309,11 +300,3 @@ class GameEngine:
             enemies=enemies,
             scroll_offset_y=state.scroll_offset_y + amount,
         )
-
-    def check_level_transition(self) -> bool:
-        if self.door_pos and self.state.jerry_pos == self.door_pos and self.door_target:
-            next_map_path = os.path.join(self.map_dir, self.door_target)
-            if os.path.exists(next_map_path):
-                self.load_level(next_map_path)
-                return True
-        return False
