@@ -527,7 +527,7 @@ class AppController:
                             
                             if self.auto_follow_index >= len(self.ai_path):
                                 print("[Auto] Đã hoàn thành bước cục bộ hiện tại!")
-                                if self.selected_level == 3 and not self.engine.state.is_win():
+                                if self.selected_level == 3 and self.selected_algo_name in ['Hill Climbing', 'Local Beam Search'] and not self.engine.state.is_win():
                                     self._trigger_ai_search_with_anim()
                                 else:
                                     self.auto_follow_enabled = False
@@ -598,12 +598,25 @@ class AppController:
                         self.engine.step(action, apply_scroll=do_scroll)
                         last_movement_time = current_time
 
+                        # Cuộn đường đi AI và hiệu ứng vẽ xuống cùng với map để Jerry không bị kẹt
+                        if do_scroll:
+                            amount = max(1, int(self.engine.game_map.env_params.get("scrolling_speed", 1)))
+                            if getattr(self, 'ai_path', None):
+                                self.ai_path = [(r + amount, c) for r, c in self.ai_path]
+                            if getattr(self, 'ai_anim', None):
+                                if self.ai_anim.get('path'):
+                                    self.ai_anim['path'] = [(r + amount, c) for r, c in self.ai_anim['path']]
+                                if self.ai_anim.get('drawn_visited'):
+                                    self.ai_anim['drawn_visited'] = [(r + amount, c) for r, c in self.ai_anim['drawn_visited']]
+                                if self.ai_anim.get('visited_log'):
+                                    self.ai_anim['visited_log'] = [(r + amount, c) for r, c in self.ai_anim['visited_log']]
+
                         if action != Action.STAY:
                             if getattr(self, 'auto_follow_enabled', False):
-                                if self.selected_level == 3:
+                                if self.selected_level == 3 and self.selected_algo_name in ['Hill Climbing', 'Local Beam Search']:
                                     self._trigger_ai_search_with_anim()
                             elif getattr(self, 'ai_path', None):
-                                if self.selected_level == 3:
+                                if self.selected_level == 3 and self.selected_algo_name in ['Hill Climbing', 'Local Beam Search']:
                                     self._trigger_ai_search_with_anim()
 
             for event in pygame.event.get():
@@ -643,7 +656,7 @@ class AppController:
                             if self.renderer:
                                 self.renderer.set_auto_mode_status("[AUTO: ON]")
                             print("[F4] Bật chế độ tự động - đi ngay tới đích")
-                            if self.selected_level == 3:
+                            if self.selected_level == 3 and self.selected_algo_name in ['Hill Climbing', 'Local Beam Search']:
                                 self._trigger_ai_search_with_anim(instant=False)
                             else:
                                 self._trigger_ai_search_with_anim(instant=True)
@@ -734,8 +747,9 @@ class AppController:
                 if getattr(self, 'ai_anim', None) and self.ai_anim['active']:
                     anim = self.ai_anim
                     if anim['status'] == "SCANNING":
-                        is_local_search = anim.get('algo_name') in ['Hill Climbing', 'Simulated Annealing', 'Local Beam Search']
-                        anim_speed = 0.1 if is_local_search else max(1, len(anim['visited_log']) // 60)
+                        # Giữ tốc độ chậm (0.1) cho Hill Climbing và Local Beam Search, riêng Luyện Thép (Simulated Annealing) thì chạy nhanh
+                        is_slow_local_search = anim.get('algo_name') in ['Hill Climbing', 'Local Beam Search']
+                        anim_speed = 0.1 if is_slow_local_search else max(1, len(anim['visited_log']) // 60)
                         
                         anim['idx'] += anim_speed
                         

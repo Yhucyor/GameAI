@@ -6,8 +6,8 @@ from agents.search_utils import first_step_action, manhattan, neighbors_without_
 
 
 class SimulatedAnnealingAgent(BaseAgent):
-    def __init__(self, seed=0, max_iterations=1, initial_temperature=1000.0, cooling_rate=0.95, min_temperature=400.0):
-        #Số bước tố đa Jerry suy nghĩ 
+    def __init__(self, seed=0, max_iterations=2000, initial_temperature=100.0, cooling_rate=0.99, min_temperature=0.01):
+        # Số bước tối đa Jerry suy nghĩ trước khi chốt đường đi
         self.max_iterations = max_iterations
         self.initial_temperature = initial_temperature
         self.cooling_rate = cooling_rate
@@ -29,7 +29,7 @@ class SimulatedAnnealingAgent(BaseAgent):
         current = state.jerry_pos
         goal = state.cheese_pos
         path = [current]
-        current_cost = self._manhattan_distance(current, goal)
+        current_cost = self._manhattan_distance(state, current, goal)
         temperature = self.initial_temperature
         self._visited_log.append(current)
 
@@ -47,7 +47,7 @@ class SimulatedAnnealingAgent(BaseAgent):
                     self._visited_log.append(neighbor)
 
             next_pos = self._rng.choice(neighbors)
-            next_cost = self._manhattan_distance(next_pos, goal)
+            next_cost = self._manhattan_distance(state, next_pos, goal)
             delta = next_cost - current_cost
 
             if delta < 0:
@@ -65,16 +65,40 @@ class SimulatedAnnealingAgent(BaseAgent):
 
             temperature *= self.cooling_rate
 
-        if len(path) == 1 and current != goal:
-            neighbors = sorted(neighbors_without_cat(state, current))
-            if neighbors:
-                next_pos = min(neighbors, key=lambda pos: (self._manhattan_distance(pos, goal), pos))
-                path.append(next_pos)
-                self._visited_log.append(next_pos)
+        if path:
+            cleaned = [path[0]]
+            for i in range(1, len(path)):
+                curr = path[i]
+                if curr == cleaned[-1]:
+                    continue
+                
+                # Tìm node sớm nhất trong cleaned mà liền kề (hoặc trùng) với curr
+                earliest_idx = -1
+                for j in range(len(cleaned)):
+                    if cleaned[j] == curr:
+                        earliest_idx = j
+                        break
+                    dist = abs(cleaned[j][0] - curr[0]) + abs(cleaned[j][1] - curr[1])
+                    if dist == 1:
+                        earliest_idx = j
+                        break
+                
+                if earliest_idx != -1:
+                    if cleaned[earliest_idx] == curr:
+                        cleaned = cleaned[:earliest_idx]
+                    else:
+                        cleaned = cleaned[:earliest_idx + 1]
+                
+                cleaned.append(curr)
+            path = cleaned
 
         return path
 
-    def _manhattan_distance(self, pos1, pos2):
-        return manhattan(pos1, pos2)
+    def _manhattan_distance(self, state, pos1, pos2):
+        base_dist = manhattan(pos1, pos2)
+        # Cộng thêm điểm phạt lớn nếu đi vào ô có cost cao (lửa, bẫy) để tránh bị lỗi nhảy vào lửa
+        if state.get_cost(pos1) >= 3.0:
+            return base_dist + 50.0
+        return base_dist
 
     _pos_to_action = staticmethod(pos_to_action)

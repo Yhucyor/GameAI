@@ -255,6 +255,90 @@ class Renderer:
                 except Exception as e:
                     print(f"[Renderer Warning] Khong the sao chep {asset_name}: {e}")
 
+        # Sao chép FullStove nếu chưa có
+        src_stove = os.path.join(self.assets_dir, "maps", "Chicken_Room", "FullStove.png")
+        dst_stove = os.path.join(self.assets_dir, "tiles", "FullStove.png")
+        if os.path.exists(src_stove) and not os.path.exists(dst_stove):
+            import shutil
+            try:
+                os.makedirs(os.path.dirname(dst_stove), exist_ok=True)
+                shutil.copy(src_stove, dst_stove)
+                print("[Renderer] Da sao chep FullStove.png sang tiles.")
+            except Exception as e:
+                print(f"[Renderer Warning] Khong the sao chep FullStove: {e}")
+
+        # Sao chép DoubleDoor nếu chưa có
+        src_door = os.path.join(self.assets_dir, "maps", "Chicken_Room", "DoubleDoor.png")
+        dst_door = os.path.join(self.assets_dir, "tiles", "DoubleDoor.png")
+        if os.path.exists(src_door) and not os.path.exists(dst_door):
+            import shutil
+            try:
+                os.makedirs(os.path.dirname(dst_door), exist_ok=True)
+                shutil.copy(src_door, dst_door)
+                print("[Renderer] Da sao chep DoubleDoor.png sang tiles.")
+            except Exception as e:
+                print(f"[Renderer Warning] Khong the sao chep DoubleDoor: {e}")
+
+        # Sao chép kitchen_table nếu chưa có
+        src_table = os.path.join(self.assets_dir, "maps", "Chicken_Room", "table.png")
+        dst_table = os.path.join(self.assets_dir, "tiles", "kitchen_table.png")
+        if os.path.exists(src_table) and not os.path.exists(dst_table):
+            import shutil
+            try:
+                os.makedirs(os.path.dirname(dst_table), exist_ok=True)
+                shutil.copy(src_table, dst_table)
+                print("[Renderer] Da sao chep table.png sang tiles.")
+            except Exception as e:
+                print(f"[Renderer Warning] Khong the sao chep kitchen_table: {e}")
+
+        # Sao chép kitchen_furniture nếu chưa có
+        src_fu = os.path.join(self.assets_dir, "maps", "Chicken_Room", "fu.png")
+        dst_fu = os.path.join(self.assets_dir, "tiles", "kitchen_furniture.png")
+        if os.path.exists(src_fu) and not os.path.exists(dst_fu):
+            import shutil
+            try:
+                os.makedirs(os.path.dirname(dst_fu), exist_ok=True)
+                shutil.copy(src_fu, dst_fu)
+                print("[Renderer] Da sao chep fu.png sang tiles.")
+            except Exception as e:
+                print(f"[Renderer Warning] Khong the sao chep kitchen_furniture: {e}")
+
+        # Sao chép kitchen_cupboard nếu chưa có
+        src_cab = os.path.join(self.assets_dir, "maps", "Chicken_Room", "cab.png")
+        dst_cab = os.path.join(self.assets_dir, "tiles", "kitchen_cupboard.png")
+        if os.path.exists(src_cab) and not os.path.exists(dst_cab):
+            import shutil
+            try:
+                os.makedirs(os.path.dirname(dst_cab), exist_ok=True)
+                shutil.copy(src_cab, dst_cab)
+                print("[Renderer] Da sao chep cab.png sang tiles.")
+            except Exception as e:
+                print(f"[Renderer Warning] Khong the sao chep kitchen_cupboard: {e}")
+
+        # Sao chép sofa_white nếu chưa có
+        src_sofa = os.path.join(self.assets_dir, "maps", "Chicken_Room", "sofa-white.png")
+        dst_sofa = os.path.join(self.assets_dir, "tiles", "sofa_white.png")
+        if os.path.exists(src_sofa) and not os.path.exists(dst_sofa):
+            import shutil
+            try:
+                os.makedirs(os.path.dirname(dst_sofa), exist_ok=True)
+                shutil.copy(src_sofa, dst_sofa)
+                print("[Renderer] Da sao chep sofa-white.png sang tiles.")
+            except Exception as e:
+                print(f"[Renderer Warning] Khong the sao chep sofa_white: {e}")
+
+        # Sao chép fridge nếu chưa có
+        src_fri = os.path.join(self.assets_dir, "maps", "Chicken_Room", "fri.png")
+        dst_fri = os.path.join(self.assets_dir, "tiles", "fridge.png")
+        if os.path.exists(src_fri) and not os.path.exists(dst_fri):
+            import shutil
+            try:
+                os.makedirs(os.path.dirname(dst_fri), exist_ok=True)
+                shutil.copy(src_fri, dst_fri)
+                print("[Renderer] Da sao chep fri.png sang tiles.")
+            except Exception as e:
+                print(f"[Renderer Warning] Khong the sao chep fridge: {e}")
+
         if self.current_level_id == level_id:
             return  # Da tai roi
         self.current_level_id = level_id
@@ -1077,6 +1161,151 @@ class Renderer:
         """Ve o tuong/chuong ngai vat bang sprite hoac fallback."""
         lvl = self.current_level_id
         
+        # Kiểm tra nếu ô này là FullStove 3x2 của Level 1
+        if lvl == 1 and hasattr(self, 'tile_grid') and (r, c) in self.tile_grid:
+            tile_name = self.tile_grid[(r, c)]
+            if tile_name == 'FullStove' and r in [0, 1] and 8 <= c <= 10:
+                if 'FullStove' in self.level_tile_imgs:
+                    if r == 0 and c == 8:
+                        # Vẽ nền sàn cho cả cụm 3x2 trước
+                        for dr in range(2):
+                            for dc in range(3):
+                                bg_rect = pygame.Rect(rect.left + dc * self.cell_size, rect.top + dr * self.cell_size, self.cell_size, self.cell_size)
+                                self._draw_bg_tile(bg_rect)
+                        
+                        # Vẽ FullStove lớn đè lên (kích thước 3x2)
+                        orig_img = getattr(self, 'orig_tile_imgs', {}).get('FullStove', self.level_tile_imgs['FullStove'])
+                        large_stove = pygame.transform.scale(
+                            orig_img, 
+                            (3 * self.cell_size, 2 * self.cell_size)
+                        )
+                        self.screen.blit(large_stove, rect.topleft)
+                    return
+        # Kiểm tra nếu ô này là fern_plant 1x2 của Level 1
+        if lvl == 1 and hasattr(self, 'tile_grid') and (r, c) in self.tile_grid:
+            tile_name = self.tile_grid[(r, c)]
+            if tile_name == 'fern_plant' and r in [0, 1] and c in [7, 11]:
+                if 'fern_plant' in self.level_tile_imgs:
+                    if r == 0:
+                        # Vẽ nền sàn cho cả cụm 1x2 trước
+                        for dr in range(2):
+                            bg_rect = pygame.Rect(rect.left, rect.top + dr * self.cell_size, self.cell_size, self.cell_size)
+                            self._draw_bg_tile(bg_rect)
+                        
+                        # Vẽ cây lớn đè lên (kích thước 1x2)
+                        orig_img = getattr(self, 'orig_tile_imgs', {}).get('fern_plant', self.level_tile_imgs['fern_plant'])
+                        large_plant = pygame.transform.scale(
+                            orig_img, 
+                            (self.cell_size, 2 * self.cell_size)
+                        )
+                        self.screen.blit(large_plant, rect.topleft)
+                    return
+
+        # Kiểm tra nếu ô này là sofa_white 3x2 của Level 1
+        if lvl == 1 and hasattr(self, 'tile_grid') and (r, c) in self.tile_grid:
+            tile_name = self.tile_grid[(r, c)]
+            if tile_name == 'sofa_white' and r in [12, 13] and 6 <= c <= 8:
+                if 'sofa_white' in self.level_tile_imgs:
+                    if r == 12 and c == 6:
+                        # Vẽ nền sàn cho cả cụm 3x2 trước
+                        for dr in range(2):
+                            for dc in range(3):
+                                bg_rect = pygame.Rect(rect.left + dc * self.cell_size, rect.top + dr * self.cell_size, self.cell_size, self.cell_size)
+                                self._draw_bg_tile(bg_rect)
+                        
+                        # Vẽ sofa_white lớn đè lên (kích thước 3x2)
+                        orig_img = getattr(self, 'orig_tile_imgs', {}).get('sofa_white', self.level_tile_imgs['sofa_white'])
+                        large_sofa = pygame.transform.scale(
+                            orig_img, 
+                            (3 * self.cell_size, 2 * self.cell_size)
+                        )
+                        self.screen.blit(large_sofa, rect.topleft)
+                    return
+
+        # Kiểm tra nếu ô này là fridge 1x2 của Level 1
+        if lvl == 1 and hasattr(self, 'tile_grid') and (r, c) in self.tile_grid:
+            tile_name = self.tile_grid[(r, c)]
+            if tile_name == 'fridge' and r in [3, 4] and c == 13:
+                if 'fridge' in self.level_tile_imgs:
+                    if r == 3 and c == 13:
+                        # Vẽ nền sàn cho cả cụm 1x2 trước
+                        for dr in range(2):
+                            bg_rect = pygame.Rect(rect.left, rect.top + dr * self.cell_size, self.cell_size, self.cell_size)
+                            self._draw_bg_tile(bg_rect)
+                        
+                        # Vẽ fridge lớn đè lên (kích thước 1x2)
+                        orig_img = getattr(self, 'orig_tile_imgs', {}).get('fridge', self.level_tile_imgs['fridge'])
+                        large_fridge = pygame.transform.scale(
+                            orig_img, 
+                            (self.cell_size, 2 * self.cell_size)
+                        )
+                        self.screen.blit(large_fridge, rect.topleft)
+                    return
+
+        # Kiểm tra nếu ô này là DoubleDoor 2x3 của Level 1
+        if lvl == 1 and hasattr(self, 'tile_grid') and (r, c) in self.tile_grid:
+            tile_name = self.tile_grid[(r, c)]
+            if tile_name == 'DoubleDoor' and r in [12, 13, 14] and 12 <= c <= 13:
+                if 'DoubleDoor' in self.level_tile_imgs:
+                    if r == 12 and c == 12:
+                        # Vẽ nền sàn cho cả cụm 2x3 trước
+                        for dr in range(3):
+                            for dc in range(2):
+                                bg_rect = pygame.Rect(rect.left + dc * self.cell_size, rect.top + dr * self.cell_size, self.cell_size, self.cell_size)
+                                self._draw_bg_tile(bg_rect)
+                        
+                        # Vẽ DoubleDoor lớn đè lên (kích thước 2x3)
+                        orig_img = getattr(self, 'orig_tile_imgs', {}).get('DoubleDoor', self.level_tile_imgs['DoubleDoor'])
+                        large_door = pygame.transform.scale(
+                            orig_img, 
+                            (2 * self.cell_size, 3 * self.cell_size)
+                        )
+                        self.screen.blit(large_door, rect.topleft)
+                    return
+
+        # Kiểm tra nếu ô này là kitchen_table 5x4 của Level 1
+        if lvl == 1 and hasattr(self, 'tile_grid') and (r, c) in self.tile_grid:
+            tile_name = self.tile_grid[(r, c)]
+            if tile_name == 'kitchen_table' and r in [5, 6, 7, 8] and 5 <= c <= 9:
+                if 'kitchen_table' in self.level_tile_imgs:
+                    if r == 5 and c == 6:  # Sử dụng ô (5, 6) làm trigger vẽ (lùi lại 1 ô sang trái)
+                        # Vẽ nền sàn cho cả cụm 5x4 trước (trừ 4 ô góc là tường)
+                        for dr in range(4):
+                            for dc in range(5):
+                                if (dr == 0 and dc == 0) or (dr == 0 and dc == 4) or (dr == 3 and dc == 0) or (dr == 3 and dc == 4):
+                                    continue
+                                bg_rect = pygame.Rect(rect.left - self.cell_size + dc * self.cell_size, rect.top + dr * self.cell_size, self.cell_size, self.cell_size)
+                                self._draw_bg_tile(bg_rect)
+                        
+                        # Vẽ kitchen_table lớn đè lên (kích thước 5x4, bắt đầu vẽ từ cột 5)
+                        orig_img = getattr(self, 'orig_tile_imgs', {}).get('kitchen_table', self.level_tile_imgs['kitchen_table'])
+                        large_table = pygame.transform.scale(
+                            orig_img, 
+                            (5 * self.cell_size, 4 * self.cell_size)
+                        )
+                        self.screen.blit(large_table, (rect.left - self.cell_size, rect.top))
+                    return
+
+        # Kiểm tra nếu ô này là kitchen_furniture 4x1 của Level 1
+        if lvl == 1 and hasattr(self, 'tile_grid') and (r, c) in self.tile_grid:
+            tile_name = self.tile_grid[(r, c)]
+            if tile_name == 'kitchen_furniture' and r == 0 and 4 <= c <= 7:
+                if 'kitchen_furniture' in self.level_tile_imgs:
+                    if r == 0 and c == 4:
+                        # Vẽ nền sàn cho cả cụm 4x1 trước
+                        for dc in range(4):
+                            bg_rect = pygame.Rect(rect.left + dc * self.cell_size, rect.top, self.cell_size, self.cell_size)
+                            self._draw_bg_tile(bg_rect)
+                        
+                        # Vẽ kitchen_furniture lớn đè lên (kích thước 4x1)
+                        orig_img = getattr(self, 'orig_tile_imgs', {}).get('kitchen_furniture', self.level_tile_imgs['kitchen_furniture'])
+                        large_fu = pygame.transform.scale(
+                            orig_img, 
+                            (4 * self.cell_size, self.cell_size)
+                        )
+                        self.screen.blit(large_fu, rect.topleft)
+                    return
+
         # Kiểm tra nếu ô này nằm trong cụm ghế 4x2 hoặc lò sưởi 5x2 của Level 2
         if lvl == 2 and hasattr(self, 'tile_grid') and (r, c) in self.tile_grid:
             tile_name = self.tile_grid[(r, c)]

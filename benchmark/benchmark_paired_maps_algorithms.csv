@@ -1,0 +1,10 @@
+Map,Algorithm,Success,Avg Time (ms),Avg Nodes Expanded,Avg Path Length,Avg Path Cost
+1,BFS,Yes,0.22,111.0,24.0,24.0
+1,DFS,Yes,0.61,68.0,48.0,48.0
+1,UCS,Yes,1.09,111.0,24.0,24.0
+3,Hill Climbing,No,0.04,4.0,0.0,0.0
+3,Simulated Annealing,No,0.04,4.0,0.0,0.0
+3,Local Beam Search,No,0.22,14.0,0.0,0.0
+5,Backtracking,Yes,0.36,16.0,15.0,14.0
+5,Forward Checking,Yes,1.11,16.0,15.0,13.0
+5,AC-3,Yes,313.12,16.0,15.0,13.0

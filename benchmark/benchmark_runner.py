@@ -18,12 +18,12 @@ from core.ai_evaluator import AIEvaluator
 import pygame
 from ui.renderer import Renderer
 from ui.visualizer import Visualizer
-from agents.algorithms.group_1_2_search.bfs_agent import BFSAgent
-from agents.algorithms.group_1_2_search.dfs_agent import DFSAgent
-from agents.algorithms.group_1_2_search.ucs_agent import UCSAgent
-from agents.algorithms.group_1_2_search.a_star_agent import AStarAgent
-from agents.algorithms.group_1_2_search.greedy_agent import GreedyAgent
-from agents.algorithms.group_1_2_search.idastar_agent import IDAStarAgent
+from agents.algorithms.group_1_uninformed_search.bfs_agent import BFSAgent
+from agents.algorithms.group_1_uninformed_search.dfs_agent import DFSAgent
+from agents.algorithms.group_1_uninformed_search.ucs_agent import UCSAgent
+from agents.algorithms.group_2_informed_search.a_star_agent import AStarAgent
+from agents.algorithms.group_2_informed_search.greedy_agent import GreedyAgent
+from agents.algorithms.group_2_informed_search.idastar_agent import IDAStarAgent
 from agents.algorithms.group_3_local_search.simple_hill_climbing_agent import HillClimbingAgent
 from agents.algorithms.group_3_local_search.simulated_annealing_agent import SimulatedAnnealingAgent
 from agents.algorithms.group_3_local_search.local_beam_search_agent import LocalBeamSearchAgent
