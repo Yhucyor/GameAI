@@ -32,9 +32,10 @@ class SimulatedAnnealingAgent(BaseAgent):
         temperature = self.initial_temperature
         self._visited_log.append(current)
 
-        for _ in range(self.max_iterations):
-            if current == state.cheese_pos or temperature <= self.min_temperature:
-                break
+        while temperature > self.min_temperature:
+            if current == state.cheese_pos:
+                self._current_path = path
+                return path
 
             neighbors = sorted(local_search_neighbors(state, current))
             if not neighbors:
@@ -45,10 +46,17 @@ class SimulatedAnnealingAgent(BaseAgent):
 
             next_pos = self._rng.choice(neighbors)
             delta = self._heuristic(state, next_pos) - self._heuristic(state, current)
-            if delta < 0 or self._rng.random() < math.exp(-delta / temperature):
+            
+            if delta < 0:
                 current = next_pos
                 path.append(current)
                 self._visited_log.append(current)
+            else:
+                p = math.exp(-delta / temperature)
+                if self._rng.random() < p:
+                    current = next_pos
+                    path.append(current)
+                    self._visited_log.append(current)
 
             temperature *= self.cooling_rate
 
