@@ -1,4 +1,4 @@
-﻿from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, replace
 from typing import FrozenSet, Mapping, Optional, Tuple
 
 from core.environment import visible_positions
@@ -25,7 +25,6 @@ class GameState:
         default=None, compare=False, hash=False, repr=False
     )
     jerry_velocity_y: int = 0
-    scroll_offset_y: int = 0
     loss_reason: Optional[str] = None
     fog_cells: FrozenSet[Position] = frozenset()
     vision_radius: int = 2

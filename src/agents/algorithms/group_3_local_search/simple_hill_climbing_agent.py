@@ -1,56 +1,52 @@
-import random
-
 from agents.base_agent import BaseAgent
 from agents.search_utils import first_step_action, local_search_neighbors, manhattan, pos_to_action
 
 
 class HillClimbingAgent(BaseAgent):
-    def __init__(self, max_steps=1, seed=0):
+    def __init__(self, max_steps=None, seed=0):
         self.max_steps = max_steps
-        self._rng = random.Random(seed)
         self._visited_log = []
         self._current_path = []
 
     def set_seed(self, seed):
-        self._rng.seed(seed)
+        pass
 
     def get_action(self, state):
         self._visited_log = []
         self._current_path = self._shc(state)
         return first_step_action(state.jerry_pos, self._current_path)
 
-    def _manhattan_distance(self, pos1, pos2):
-        return manhattan(pos1, pos2)
+    def _step_limit(self, state):
+        return self.max_steps if self.max_steps is not None else state.grid_size * state.grid_size
+
+    def _value(self, state, pos):
+        return -manhattan(pos, state.cheese_pos) - max(0.0, state.get_cost(pos) - 1.0)
 
     def _shc(self, state):
         current = state.jerry_pos
-        goal = state.cheese_pos
         path = [current]
-        current_cost = self._manhattan_distance(current, goal)
         self._visited_log.append(current)
 
-        for _ in range(self.max_steps):
-            if current == goal:
+        for _ in range(self._step_limit(state)):
+            if current == state.cheese_pos:
                 break
 
-            neighbors = sorted(local_search_neighbors(state, current))
-            if not neighbors:
-                break
+            current_value = self._value(state, current)
+            improved = False
 
-            for neighbor in neighbors:
+            for neighbor in sorted(local_search_neighbors(state, current)):
                 self._visited_log.append(neighbor)
+                if self._value(state, neighbor) > current_value:
+                    current = neighbor
+                    path.append(current)
+                    self._visited_log.append(current)
+                    improved = True
+                    break
 
-            improving_neighbors = [
-                neighbor
-                for neighbor in neighbors
-                if self._manhattan_distance(neighbor, goal) < current_cost
-            ]
-            candidates = improving_neighbors or neighbors
-            current = self._rng.choice(candidates)
-            current_cost = self._manhattan_distance(current, goal)
-            path.append(current)
-            self._visited_log.append(current)
+            if not improved:
+                break
 
+        self._current_path = path
         return path
 
     _pos_to_action = staticmethod(pos_to_action)

@@ -25,29 +25,27 @@ class GameEngine:
     def load_level(self, map_file: str):
         self.current_map_file = map_file
         self.game_map = GameMap(map_file)
-        offset_y = self._initial_scroll_offset()
-
         jerry = self._first_entity("jerry")
         cheese = self._first_entity("cheese")
         self.spike_patrol_path = self._load_spike_patrol_path()
 
-        state_grid_size = 15 if self._is_scrolling_level() else max(self.game_map.width, self.game_map.height)
-        walls, costs = self._visible_tiles(offset_y, state_grid_size)
+        state_grid_size = max(self.game_map.width, self.game_map.height)
+        walls, costs = self._visible_tiles(state_grid_size)
         fog_cells = self._load_fog_cells()
         enemies = tuple(
-            (entity.id, entity.type, self._entity_pos(entity, offset_y), entity.properties.get("hp", 3))
+            (entity.id, entity.type, self._entity_pos(entity), entity.properties.get("hp", 3))
             for entity in self.game_map.entities
             if entity.type in ENEMY_TYPES
         )
 
         self.state = GameState(
-            jerry_pos=self._entity_pos(jerry, offset_y),
+            jerry_pos=self._entity_pos(jerry),
             jerry_hp=3,
             jerry_max_hp=3,
             jerry_stunned_turns=0,
             enemies=enemies,
             walls=frozenset(walls),
-            cheese_pos=self._entity_pos(cheese, offset_y),
+            cheese_pos=self._entity_pos(cheese),
             grid_size=state_grid_size,
             costs=costs,
             fog_cells=frozenset(fog_cells),
@@ -60,33 +58,20 @@ class GameEngine:
         return entities[0] if entities else None
 
     @staticmethod
-    def _entity_pos(entity, offset_y: int):
-        return (entity.y - offset_y, entity.x) if entity else (0, 0)
-
-    def _is_scrolling_level(self) -> bool:
-        return bool(self.game_map.env_params.get("scrolling_speed"))
+    def _entity_pos(entity):
+        return (entity.y, entity.x) if entity else (0, 0)
 
     def _is_platformer_level(self) -> bool:
         return bool(self.game_map.env_params.get("gravity"))
 
-    def _initial_scroll_offset(self) -> int:
-        if not self._is_scrolling_level():
-            return 0
-        jerry = self._first_entity("jerry")
-        viewport_size = min(15, self.game_map.height)
-        desired_row = max(0, viewport_size - 2)
-        max_offset = max(0, self.game_map.height - viewport_size)
-        return min(max(0, jerry.y - desired_row), max_offset)
-
-    def _visible_tiles(self, offset_y: int, grid_size: int):
+    def _visible_tiles(self, grid_size: int):
         walls = set()
         costs = {}
         for y, row in enumerate(self.game_map.grid):
-            actual_y = y - offset_y
-            if not 0 <= actual_y < grid_size:
+            if not 0 <= y < grid_size:
                 continue
             for x, tile in enumerate(row):
-                pos = (actual_y, x)
+                pos = (y, x)
                 if not tile.walkable:
                     walls.add(pos)
                 costs[pos] = tile.cost
@@ -118,7 +103,7 @@ class GameEngine:
             )
         return [(point[1], point[0]) for point in raw_path]
 
-    def step(self, action: Action, apply_scroll: bool = False) -> GameState:
+    def step(self, action: Action) -> GameState:
         state = self.state
         if state.is_win() or state.is_lose():
             self.game_over = True
@@ -133,10 +118,6 @@ class GameEngine:
         state = self._apply_trap_damage(state)
         state = self._handle_jerry_enemy_collision(state)
         state = self._move_enemies(state)
-
-        if self._is_scrolling_level() and apply_scroll and not state.is_win() and not state.is_lose():
-            state = self._scroll_state(state)
-
         state = replace(state.advance_turn(), last_action=action)
         self.state = state
         self.game_over = state.is_win() or state.is_lose()
@@ -255,48 +236,3 @@ class GameEngine:
         if enemy_type in CHASER_TYPES:
             return BossLogic.move(state, enemy_type, position)
         return position
-
-    def _scroll_state(self, state: GameState) -> GameState:
-        amount = max(1, int(self.game_map.env_params.get("scrolling_speed", 1)))
-
-        def shifted(position):
-            return position[0] + amount, position[1]
-
-        next_jerry = shifted(state.jerry_pos)
-        next_cheese = shifted(state.cheese_pos)
-        if next_jerry[0] >= state.grid_size:
-            return replace(
-                state,
-                jerry_hp=0,
-                loss_reason="fell_outside_viewport",
-                scroll_offset_y=state.scroll_offset_y + amount,
-            )
-        if next_cheese[0] >= state.grid_size:
-            return replace(
-                state,
-                loss_reason="missed_cheese",
-                scroll_offset_y=state.scroll_offset_y + amount,
-            )
-
-        walls = frozenset(
-            shifted(position) for position in state.walls if shifted(position)[0] < state.grid_size
-        )
-        costs = {
-            shifted(position): cost
-            for position, cost in (state.costs or {}).items()
-            if shifted(position)[0] < state.grid_size
-        }
-        enemies = tuple(
-            (enemy_id, enemy_type, shifted(position), hp)
-            for enemy_id, enemy_type, position, hp in state.enemies
-            if shifted(position)[0] < state.grid_size
-        )
-        return replace(
-            state,
-            jerry_pos=next_jerry,
-            cheese_pos=next_cheese,
-            walls=walls,
-            costs=costs,
-            enemies=enemies,
-            scroll_offset_y=state.scroll_offset_y + amount,
-        )

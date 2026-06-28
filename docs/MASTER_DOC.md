@@ -158,7 +158,7 @@ Du an theo huong MVC ket hop Strategy Pattern cho AI agents.
 `src/core/game_state.py`
 
 - `GameState` la dataclass frozen, dai dien snapshot bat bien cua game.
-- Thuoc tinh chinh: `jerry_pos`, `jerry_hp`, `jerry_max_hp`, `jerry_stunned_turns`, `enemies`, `walls`, `cheese_pos`, `grid_size`, `turn`, `score`, `costs`, `jerry_velocity_y`, `scroll_offset_y`, `loss_reason`, `fog_cells`, `vision_radius`, `last_action`.
+- Thuoc tinh chinh: `jerry_pos`, `jerry_hp`, `jerry_max_hp`, `jerry_stunned_turns`, `enemies`, `walls`, `cheese_pos`, `grid_size`, `turn`, `score`, `costs`, `jerry_velocity_y`, `loss_reason`, `fog_cells`, `vision_radius`, `last_action`.
 - Method chinh: `in_bounds`, `is_walkable`, `get_neighbors`, `apply_jerry_state`, `apply_enemies_state`, `advance_turn`, `is_win`, `is_lose`, `get_cost`, `get_visible_positions`.
 
 ### 5.2. Controller / Engine
@@ -166,8 +166,8 @@ Du an theo huong MVC ket hop Strategy Pattern cho AI agents.
 `src/core/game_engine.py`
 
 - Load map JSON va tao `GameState`.
-- Dieu phoi `step(action, apply_scroll=False)`.
-- Xu ly movement top-down, gravity/platformer level 4, seeded wind, trap damage, enemy collision, enemy movement, scrolling level 3 va door transition giua level.
+- Dieu phoi `step(action)`.
+- Xu ly movement top-down, gravity/platformer level 4, seeded wind, trap damage, enemy collision, enemy movement va door transition giua level.
 
 `src/core/app_controller.py`
 
@@ -239,7 +239,7 @@ Map nam trong `src/maps/levels/`. Cac truong chinh:
 - `layers`: terrain grid 2D.
 - `entities`: Jerry, cheese, door, Spike, Tom/boss.
 - `zones`: fog, spike patrol path, vung dac biet.
-- `environment_params`: scrolling, gravity, wind, boss AI, vision radius.
+- `environment_params`: gravity, wind, boss AI, vision radius.
 
 `src/maps/map_loader.py` validate width/height, terrain dimensions, tile id, entity type va position. Loi map nem `MapValidationError`.
 
@@ -249,7 +249,7 @@ Map nam trong `src/maps/levels/`. Cac truong chinh:
 | --- | --- | --- | --- | --- | --- |
 | 1 | Nha Bep | `blind_search` | 15x15 | top-down static, stove cost cao | BFS, DFS, UCS |
 | 2 | Phong Khach Tinh Te | `informed_search` | 15x15 | top-down static, rug/stairs co cost | Greedy, A*, IDA* |
-| 3 | Ong Khoi | `local_search` | 15x59, viewport 15 | scrolling speed 1, lua/bay cost cao | Hill Climbing, Simulated Annealing, Local Beam |
+| 3 | Ong Khoi | `local_search` | 15x15 | top-down static, lua/bay cost cao | Hill Climbing, Simulated Annealing, Local Beam |
 | 4 | Noc Nha | `complex_environments` | 15x15 | gravity, wind, fog of war, vision radius 2 | Partial Observation, No Observation, AND-OR |
 | 5 | San Vuon | `csp` | 15x15 | Spike patrol path, path cost, gai doc | Backtracking, Forward Checking, AC-3 |
 | 6 | Nha Kho | `adversarial` | 15x15 | Tom/boss adversarial, trap/cost | Minimax, Alpha-Beta, Expectimax |
@@ -274,7 +274,6 @@ Lose condition:
 - `loss_reason` khac `None`.
 - Jerry HP <= 0.
 - Jerry ra ngoai grid.
-- Level 3 co the thua vi roi khoi viewport hoac miss cheese khi scrolling.
 
 ## 7. Ma Tran 18 Thuat Toan
 
@@ -340,7 +339,7 @@ Level 2 dat trong phong khach. Tile dac biet:
 
 ### 8.3. Level 3 - Local Search
 
-Muc tieu: minh hoa han che va tinh ngau nhien/cuc bo cua local search trong man scrolling.
+Muc tieu: minh hoa han che va tinh ngau nhien/cuc bo cua local search tren map tinh 15x15.
 
 - Hill Climbing: chon neighbor cai thien heuristic; co the ket o local minimum.
 - Simulated Annealing: co random acceptance, co the nhan buoc xau hon tuy temperature.
@@ -431,12 +430,10 @@ Platformer level 4:
 - Gravity cap nhat `jerry_velocity_y`.
 - Wind co the lam action ngang thanh `STAY`.
 
-Level 3 scrolling:
+Level 3 static map:
 
-- `_initial_scroll_offset()` dat viewport 15x15 quanh Jerry tren map cao.
-- `_scroll_state()` dich Jerry, cheese, walls, costs, enemies, door xuong theo viewport.
-- Neu Jerry vuot day viewport: lose `fell_outside_viewport`.
-- Neu cheese vuot day viewport: lose `missed_cheese`.
+- Level 3 la map tinh 15x15, khong con co che dich map.
+- Jerry, cheese, walls, costs va enemies giu nguyen toa do trong suot man choi.
 
 ### 9.3. Combat/Enemy
 
@@ -582,7 +579,7 @@ Tu `PEAS.md`, agent chinh la Jerry/AI controller.
 - Grid world, co tuong va tile cost.
 - Co enemy va hazards.
 - Co map static va dynamic.
-- Level 3 scrolling.
+- Level 3 static local-search map.
 - Level 4 partially observable, gravity/wind.
 - Level 5 constraint voi Spike patrol.
 - Level 6 adversarial boss.
@@ -673,7 +670,7 @@ Nhom test quan trong:
 - Map validation.
 - Game lifecycle.
 - Gameplay fixes.
-- Level 3 scrolling.
+- Level 3 static local-search map.
 
 Luu y: working tree hien tai co nhieu thay doi Git san co lien quan file test/docs. Khong nen revert neu khong co yeu cau ro.
 

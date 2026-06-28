@@ -487,8 +487,6 @@ class AppController:
         win_sound_played = False
         lose_sound_played = False
         transition_timer = 0  # Timer cho hiệu ứng chuyển màn
-        
-        last_auto_scroll_time = pygame.time.get_ticks()
         last_movement_time = 0  # Track when last movement happened
         movement_cooldown = 200  # Cooldown between movements (ms)
 
@@ -543,13 +541,10 @@ class AppController:
                                     print(f"[Auto] Đã đến vị trí {current_pos}, chuyển sang index={self.auto_follow_index}")
                             
                             if self.auto_follow_index >= len(self.ai_path):
-                                print("[Auto] Đã hoàn thành bước cục bộ hiện tại!")
-                                if self.selected_level == 3 and not self.engine.state.is_win():
-                                    self._trigger_ai_search_with_anim()
-                                else:
-                                    self.auto_follow_enabled = False
-                                    if self.renderer:
-                                        self.renderer.set_auto_mode_status("")
+                                print("[Auto] Da hoan thanh duong di hien tai!")
+                                self.auto_follow_enabled = False
+                                if self.renderer:
+                                    self.renderer.set_auto_mode_status("")
                             else:
                                 target_pos = self.ai_path[self.auto_follow_index]
                                 row_diff = target_pos[0] - current_pos[0]
@@ -612,9 +607,7 @@ class AppController:
                 # Apply movement with cooldown to prevent too-fast movement
                 if current_time - last_movement_time >= movement_cooldown:
                     if self._should_advance_turn(action):
-                        old_pos = self.engine.state.jerry_pos
-                        do_scroll = (self.selected_level == 3 and action != Action.STAY)
-                        self.engine.step(action, apply_scroll=do_scroll)
+                        self.engine.step(action)
                         last_movement_time = current_time
 
                         if action != Action.STAY:
@@ -623,11 +616,6 @@ class AppController:
                                     self.auto_action_index += 1
                                     if not self.engine.state.is_win():
                                         self._trigger_ai_search_with_anim(instant=True)
-                                elif self.selected_level == 3:
-                                    self._trigger_ai_search_with_anim()
-                            elif getattr(self, 'ai_path', None):
-                                if self.selected_level == 3:
-                                    self._trigger_ai_search_with_anim()
 
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:

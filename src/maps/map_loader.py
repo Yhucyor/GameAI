@@ -219,11 +219,6 @@ class GameMap:
         env_params = data.get('environment_params', {})
         if not isinstance(env_params, dict):
             fail("environment_params", "phải là object")
-        scrolling_speed = env_params.get('scrolling_speed')
-        if scrolling_speed is not None:
-            if (not _is_int(scrolling_speed) or scrolling_speed <= 0):
-                fail("environment_params.scrolling_speed",
-                     "phải là số nguyên dương")
         wind_chance = env_params.get('wind_chance')
         if wind_chance is not None:
             if (not isinstance(wind_chance, Real) or isinstance(wind_chance, bool)
