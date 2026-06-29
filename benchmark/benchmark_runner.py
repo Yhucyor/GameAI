@@ -214,14 +214,84 @@ def run_benchmark():
         success_count = 0
         
         for i in range(num_runs):
-            if name in LOCAL_SEARCH_ALGORITHMS:
+            if name in ["Simulated Annealing", "Local Beam Search", "Hill Climbing"]:  # Thay LOCAL_SEARCH_ALGORITHMS cho an toàn
                 result = _run_replanning_local_search(name, initial_state, engine, seed=i)
+            elif name == "AND-OR Search":
+                # Monkey-patch loại bỏ trọng lực/gió của Map 4 để test trên Map 6
+                orig_actions = AndOrSearchGraphAgent._actions_from
+                orig_trans = AndOrSearchGraphAgent._get_transition_results
+                orig_trans_grid = AndOrSearchGraphAgent._get_transition_results_from_grid
+                
+                from core.environment import apply_grid_action
+                
+                AndOrSearchGraphAgent._actions_from = lambda self, pos, state: sorted(
+                    [pos_to_action(pos, n) for n in state.get_neighbors(pos)],
+                    key=lambda a: a.value
+                )
+                AndOrSearchGraphAgent._get_transition_results = lambda self, pos, action, state: [
+                    apply_grid_action(pos, action, state.walls, state.grid_size)
+                ]
+                AndOrSearchGraphAgent._get_transition_results_from_grid = lambda self, pos, action: [
+                    apply_grid_action(pos, action, self._walls, self._grid_size)
+                ]
+                
+                result = AIEvaluator.run(name, initial_state, engine, seed=i)
+                
+                # Khôi phục lại để không ảnh hưởng main
+                AndOrSearchGraphAgent._actions_from = orig_actions
+                AndOrSearchGraphAgent._get_transition_results = orig_trans
+                AndOrSearchGraphAgent._get_transition_results_from_grid = orig_trans_grid
+            elif name == "Partial Observation":
+                orig_actions = PartialObservableAgent.PLATFORMER_ACTIONS
+                orig_successors = PartialObservableAgent._platformer_successors
+                orig_execute = PartialObservableAgent._execute_planned_step
+                
+                from core.environment import apply_grid_action
+                from agents.search_utils import CARDINAL_ACTIONS
+                
+                PartialObservableAgent.PLATFORMER_ACTIONS = CARDINAL_ACTIONS
+                
+                def grid_successors(self, node, state, use_true_walls=False):
+                    pos, velocity_y = node
+                    walls = state.walls if use_true_walls else self.known_walls
+                    for action in CARDINAL_ACTIONS:
+                        next_pos = apply_grid_action(pos, action, walls, state.grid_size)
+                        if next_pos != pos:
+                            yield action, next_pos, 0
+                
+                def grid_execute(self, current, velocity_y, action, planned_next, state):
+                    actual_next = apply_grid_action(current, action, state.walls, state.grid_size)
+                    if actual_next != planned_next:
+                        self.known_walls.add(planned_next)
+                        self.known_free.discard(planned_next)
+                    return actual_next, 0
+                
+                PartialObservableAgent._platformer_successors = grid_successors
+                PartialObservableAgent._execute_planned_step = grid_execute
+                
+                result = AIEvaluator.run(name, initial_state, engine, seed=i)
+                
+                PartialObservableAgent.PLATFORMER_ACTIONS = orig_actions
+                PartialObservableAgent._platformer_successors = orig_successors
+                PartialObservableAgent._execute_planned_step = orig_execute
+            elif name == "No Observation":
+                orig_is_platformer = NoObservationAgent._is_platformer_state
+                NoObservationAgent._is_platformer_state = staticmethod(lambda state: False)
+                
+                result = AIEvaluator.run(name, initial_state, engine, seed=i)
+                
+                NoObservationAgent._is_platformer_state = orig_is_platformer
             else:
                 result = AIEvaluator.run(name, initial_state, engine, seed=i)
 
             path = list(result.path) if result.path else []
             exec_time_ms = result.elapsed_ms
-            nodes_expanded = len(result.visited) if result.visited else 0
+            
+            visited_nodes = list(result.visited) if result.visited else []
+            if name == "Partial Observation":
+                visited_nodes = [p for p in visited_nodes if initial_state.is_walkable(p)]
+                
+            nodes_expanded = len(visited_nodes)
             success = result.success
 
             total_time += exec_time_ms
@@ -232,7 +302,7 @@ def run_benchmark():
                 total_path_len += len(path) - 1
 
             if i == num_runs - 1:
-                visited_log = list(result.visited) if result.visited else []
+                visited_log = visited_nodes
                 animation_state = getattr(result, "initial_state", initial_state)
                 animation_level = 6
                 animation_map = os.path.join(
