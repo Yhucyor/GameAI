@@ -23,21 +23,30 @@ class MenuRenderer:
         self._load_assets()
 
     def _load_assets(self):
-        # Tạo fallback background (Lợp cỏ GrassField)
+        # Tạo ảnh nền dự phòng (fallback_bg): Dùng trong trường hợp game bị mất file ảnh nền chính của Menu
         self.fallback_bg = pygame.Surface((self.width, self.height))
+        
+        # Thử tìm file ảnh viên gạch cỏ (GrassField.png)
         grass_path = os.path.join(self.assets_dir, "tiles", "GrassField.png")
         if os.path.exists(grass_path):
+            # Tải ảnh và chỉnh lại kích thước chuẩn là hình vuông 80x80 pixel
             grass_tile = pygame.image.load(grass_path).convert()
             grass_tile = pygame.transform.scale(grass_tile, (80, 80))
+            
+            # Dùng 2 vòng lặp lồng nhau (x và y) để "lát gạch" kín toàn bộ màn hình 
+            # Giống như bác thợ xây lợp gạch hoa cho sàn nhà, nhích từng 80px một
             for x in range(0, self.width, 80):
                 for y in range(0, self.height, 80):
                     self.fallback_bg.blit(grass_tile, (x, y))
-            # Làm mờ một chút
+                    
+            # Phủ lên một lớp kính đen mờ (opacity 150/255) 
+            # Giúp bãi cỏ tối đi một chút, để các nút bấm trắng và chữ ở Menu nổi bật lên (không bị chìm vào cỏ)
             dark_overlay = pygame.Surface((self.width, self.height))
             dark_overlay.fill((10, 20, 15))
             dark_overlay.set_alpha(150)
             self.fallback_bg.blit(dark_overlay, (0, 0))
         else:
+            # Nếu mất luôn cả file cỏ GrassField, thì chỉ còn cách tô một màu xanh rêu đơn sắc cho màn hình
             self.fallback_bg.fill((20, 30, 25))
 
         # 1. Main Menu BG
@@ -108,9 +117,41 @@ class MenuRenderer:
         self.screen.blit(text_surf, text_surf.get_rect(center=rect.center))
 
     def draw_main_menu(self, mouse_pos, btn_play_rect, btn_map_rect, btn_exit_rect):
-        # Ve background moi
+        # Vẽ background
         self.screen.blit(self.bg_main_menu, (0, 0))
         
+        # --- THÊM HIỆU ỨNG TOM ĐUỔI JERRY ---
+        # Chỉ vẽ khi đã tải thành công mảng hình ảnh Tom và Jerry ở hàm _load_assets
+        if self.tom_run_sprites and self.jerry_run_sprites:
+            current_time = pygame.time.get_ticks()
+            
+            # Tính toán vị trí x chạy từ trái sang phải. 
+            # Lấy phần dư (modulo) cho 5000 để cứ mỗi 5 giây (5000ms) là reset vòng lặp chạy lại từ đầu
+            cycle = current_time % 5000 
+            
+            # Jerry chạy trước. Chạy từ tọa độ -100 (ngoài rìa bên trái) sang mút bên phải
+            x_jerry = -100 + (cycle / 5000) * (self.width + 200)
+            # Tom chạy phía sau Jerry 120 pixel
+            x_tom = x_jerry - 120 
+            
+            # Tính toán khung hình (frame) để tạo dáng đang chạy
+            # Cứ mỗi 100ms sẽ đổi sang khung hình tiếp theo trong mảng sprites
+            frame_index_tom = (current_time // 100) % len(self.tom_run_sprites)
+            frame_index_jerry = (current_time // 100) % len(self.jerry_run_sprites)
+            
+            tom_img = self.tom_run_sprites[frame_index_tom]
+            jerry_img = self.jerry_run_sprites[frame_index_jerry]
+            
+            # Tọa độ y đặt ở phía dưới cùng màn hình (cách đáy 150 pixel)
+            y_pos = self.height - 150
+            
+            # Bắt đầu dán (blit) Tom và Jerry lên màn hình
+            self.screen.blit(tom_img, (x_tom, y_pos))
+            # Cộng thêm 20px cho Jerry vì dáng Jerry lùn hơn Tom, cho nó chạm đất
+            self.screen.blit(jerry_img, (x_jerry, y_pos + 20)) 
+        # --- KẾT THÚC HIỆU ỨNG ---
+        
+        # Vẽ các nút bấm đè lên trên cùng
         self.draw_pixel_button(btn_play_rect, "NEW GAME", btn_play_rect.collidepoint(mouse_pos))
         self.draw_pixel_button(btn_map_rect, "CHOOSE MAP", btn_map_rect.collidepoint(mouse_pos))
         self.draw_pixel_button(btn_exit_rect, "EXIT", btn_exit_rect.collidepoint(mouse_pos))

@@ -25,6 +25,7 @@ class IDAStarAgent(BaseAgent):
     def _ida_star(self, state):
         start, goal = state.jerry_pos, state.cheese_pos
         min_step_cost = self._minimum_step_cost(state)
+        #Đường đi ngắn nhất tính bằng heuristic
         threshold = self._heuristic(start, goal, min_step_cost)
         path = [start]
 
@@ -54,6 +55,7 @@ class IDAStarAgent(BaseAgent):
             found, next_threshold = self._search(
                 state,
                 path,
+                # Tính chi phí g(n) thực tế
                 cost + state.get_cost(neighbor),
                 threshold,
                 min_step_cost,

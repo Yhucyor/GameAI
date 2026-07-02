@@ -17,9 +17,11 @@ class HillClimbingAgent(BaseAgent):
         return first_step_action(state.jerry_pos, self._current_path)
 
     def _step_limit(self, state):
+        #Giới hạn bước đi của thuật toán leo núi 
         return self.max_steps if self.max_steps is not None else state.grid_size * state.grid_size
 
     def _value(self, state, pos):
+        #Lựa chọn đừng đi tốt hơn để dẫn đến đích 
         return -manhattan(pos, state.cheese_pos) - max(0.0, state.get_cost(pos) - 1.0)
 
     def _shc(self, state):

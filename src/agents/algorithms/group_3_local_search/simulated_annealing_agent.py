@@ -7,10 +7,16 @@ from agents.search_utils import first_step_action, local_search_neighbors, manha
 
 class SimulatedAnnealingAgent(BaseAgent):
     def __init__(self, seed=0, max_iterations=100, initial_temperature=10.0, cooling_rate=0.95, min_temperature=0.01):
+        #Khởi tạo các thông số cho thuật toán
+        #Số bước tối đa
         self.max_iterations = max_iterations
+        #Nhiệt độ ban đầu 
         self.initial_temperature = initial_temperature
+        #Tỷ lệ giảm nhiệt 
         self.cooling_rate = cooling_rate
+        #Nhiệt độ nhỏ nhất 
         self.min_temperature = min_temperature
+        #Để xác xuất mỗi lần là giống nhau (chạy lại)
         self._rng = random.Random(seed)
         self._visited_log = []
         self._current_path = []

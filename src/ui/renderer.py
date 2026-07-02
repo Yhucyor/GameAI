@@ -25,46 +25,55 @@ class Renderer:
     }
 
     def __init__(self, cell_size=None, grid_size=15):
-        # Center the window on screen before pygame init (if not already centered)
+        # Thiết lập biến môi trường để ép cửa sổ Pygame luôn hiện ra ở chính giữa màn hình máy tính
         if 'SDL_VIDEO_CENTERED' not in os.environ:
             os.environ['SDL_VIDEO_CENTERED'] = '1'
         
+        # Khởi động toàn bộ các module con của Pygame (đồ họa, âm thanh, font, ...)
         pygame.init()
         
-        # Kích thước cố định như launcher (800x600)
+        # Kích thước cố định của cửa sổ game là 800x600 (chuẩn tỷ lệ 4:3 cổ điển)
         self.window_width = 800
         self.window_height = 600
         
+        # Số lượng ô lưới mặc định trên 1 cạnh (ví dụ: map 15x15 ô)
         self.grid_size = grid_size
+        # Chiều cao của bảng thông số phía trên màn hình (Hiển thị điểm, máu,...)
         self.hud_height = 80
+        # Chiều cao của lề dưới (chứa các phím hướng dẫn)
         self.bottom_height = 50
-        self.left_panel_width = 250  # Bảng thông tin bên trái
+        # Chiều rộng của bảng điều khiển thuật toán nằm ở bên trái
+        self.left_panel_width = 250  
+        # Dòng suy nghĩ mặc định hiển thị trên đầu Jerry
         self.jerry_thought = "Pho mai o dau nhi..."
         
-        # Tính toán cell_size tự động để vừa với cửa sổ 800x600
+        # Tự động tính toán kích thước của 1 ô vuông (cell_size) dựa vào diện tích còn lại
         available_width = self.window_width - self.left_panel_width
         available_height = self.window_height - self.bottom_height
         
-        # Chọn cell_size nhỏ nhất để vừa với grid
+        # Chia đều diện tích để xem chiều ngang hay dọc sẽ bị giới hạn hơn
         cell_size_w = available_width // self.grid_size
         cell_size_h = available_height // self.grid_size
+        # Lấy giá trị nhỏ hơn để đảm bảo bản đồ luôn nằm lọt thỏm trong màn hình (không bị cắt xén)
         self.cell_size = min(cell_size_w, cell_size_h)
         
-        # Mở cửa sổ hiển thị với kích thước cố định 800x600
+        # Chính thức mở ra cái cửa sổ hiển thị (Surface chính)
         self.screen = pygame.display.set_mode((self.window_width, self.window_height))
+        # Đặt lại tên trên thanh tiêu đề của cửa sổ
         pygame.display.set_caption("Tom & Jerry: AI Escape")
         
-        # Fonts cho HUD
-        self.font_hud = pygame.font.SysFont("Courier New", 20, bold=True)
-        self.font_hud_sm = pygame.font.SysFont("Courier New", 14, bold=True)
-        self.font_thought = pygame.font.SysFont("Courier New", 16, bold=True)
+        # Tải sẵn các phông chữ (Fonts) vào RAM để viết chữ lên màn hình
+        # Cấu trúc: SysFont("Tên_Font_Trong_Windows", Kích_cỡ_chữ, bold=In_Đậm_Hay_Không)
+        self.font_hud = pygame.font.SysFont("Courier New", 20, bold=True)      # Cây bút to (size 20) in đậm để viết tiêu đề chính
+        self.font_hud_sm = pygame.font.SysFont("Courier New", 14, bold=True)   # Cây bút nhỏ (size 14) in đậm để viết thông số phụ
+        self.font_thought = pygame.font.SysFont("Courier New", 16, bold=True)  # Cây bút vừa (size 16) in đậm để vẽ suy nghĩ của Jerry
         
-        # Fonts cho Left Panel
-        self.font_panel_title = pygame.font.SysFont("Courier New", 20, bold=True)
-        self.font_panel_text = pygame.font.SysFont("Courier New", 15, bold=False)
-        self.font_panel_small = pygame.font.SysFont("Courier New", 12, bold=False)
+        # Fonts dùng riêng cho bảng thuật toán bên trái
+        self.font_panel_title = pygame.font.SysFont("Courier New", 20, bold=True)   # Cây bút cỡ 20, Nét in đậm (dành cho Tiêu đề bảng)
+        self.font_panel_text = pygame.font.SysFont("Courier New", 15, bold=False)   # Cây bút cỡ 15, Nét mảnh (dành cho văn bản nội dung bình thường)
+        self.font_panel_small = pygame.font.SysFont("Courier New", 12, bold=False)  # Cây bút cỡ 12, Nét mảnh (dành cho các chữ chú thích siêu nhỏ)
         
-        # Level descriptions
+        # Lời mô tả cho từng màn chơi, sẽ được in ra khi người dùng chọn map
         self.level_descriptions = {
             1: "Tom dang nau an\ntrong bep.\nCan than voi bep lua!",
             2: "Phong khach rong rai\nvoi nhieu vat can.\nTham do lam cham!",
@@ -74,63 +83,73 @@ class Renderer:
             6: "Nha kho day nguy hiem.\nDoi dau voi Boss!"
         }
         
-        # Current level info for panel
+        # Lưu lại trạng thái của Map đang chơi hiện tại
         self.current_level_id = 1
-        self.selected_algorithm = "BFS"  # Default algorithm
-        self.auto_mode_status = ""  # Trạng thái chế độ tự động
+        # Thuật toán đang được chọn (mặc định là BFS - Tìm kiếm theo chiều rộng)
+        self.selected_algorithm = "BFS"  
+        # Chữ báo trạng thái nếu Jerry đang để máy tự chơi (Auto)
+        self.auto_mode_status = ""  
+        
+        # Từ điển lưu lại kết quả phân tích của AI để in ra màn hình
         self.ai_stats = {
-            'nodes_visited': 0,
-            'path_length': 0,
-            'time_taken': 0.0,
-            'success': False
+            'nodes_visited': 0,    # Số đỉnh (ô) đã duyệt qua
+            'path_length': 0,      # Độ dài đường đi
+            'time_taken': 0.0,     # Thời gian chạy (giây)
+            'success': False       # Có tìm thấy phô mai hay không
         }
         
-        # Algorithm selection UI
-        self.available_algos = []  # Danh sách thuật toán khả dụng cho level hiện tại
-        self.algo_button_rects = {}  # Map: algo_name -> pygame.Rect
-        self.hovered_algo = None  # Thuật toán đang hover
-
-        # Sương mù (Fog effect)
+        # Cấu trúc giao diện nút bấm (UI) bên trái
+        self.available_algos = []    # Mảng tên các thuật toán được phép dùng ở map này
+        self.algo_button_rects = {}  # Từ điển lưu tọa độ (x,y) các nút bấm thuật toán
+        self.hovered_algo = None     # Theo dõi con chuột đang chỉ vào thuật toán nào
+        
+        # TẠO HIỆU ỨNG SƯƠNG MÙ (Dùng cho Map 5)
+        # Bề mặt này dài gấp đôi màn hình (window_width * 2) để nó có thể di chuyển trôi nổi (trôi từ phải qua trái)
         self.fog_surf = pygame.Surface((self.window_width * 2, self.window_height), pygame.SRCALPHA)
-        # Tạo noise mờ mờ cho sương mù
+        # Tạo 500 vòng tròn mờ ảo ngẫu nhiên đè lên nhau để làm đám sương mù
         for _ in range(500):
-            x = pygame.time.get_ticks() % 1000 + pygame.time.get_ticks() % 500  # just random looking seed
-            pygame.draw.circle(self.fog_surf, (200, 210, 220, 8), 
+            # Dùng bit lấy ngẫu nhiên một con số (tác giả viết khá trick)
+            x = pygame.time.get_ticks() % 1000 + pygame.time.get_ticks() % 500  
+            pygame.draw.circle(self.fog_surf, (200, 210, 220, 8), # Màu xám nhạt trong suốt
                              (os.urandom(1)[0]*self.window_width*2//255, os.urandom(1)[0]*self.window_height//255), 
-                             os.urandom(1)[0] % 60 + 20)
+                             os.urandom(1)[0] % 60 + 20) # Bán kính ngẫu nhiên
 
-        # Xác định đường dẫn Assets
+        # Lưu lại đường dẫn thư mục chứa tài nguyên (âm thanh, ảnh)
         self.assets_dir = str(ASSETS_DIR)
 
-        # Tải background mặc định
+        # PHẦN 1: Tải ảnh nền cỏ làm hình dự phòng
         self.grass_img = None
         grass_path = os.path.join(self.assets_dir, "tiles", "GrassField.png")
         if os.path.exists(grass_path):
             try:
                 self.grass_img = pygame.image.load(grass_path).convert()
+                # Ép kích thước ảnh cỏ bằng đúng 1 ô (cell_size)
                 self.grass_img = pygame.transform.scale(self.grass_img, (self.cell_size, self.cell_size))
             except Exception as e:
                 print(f"[Renderer Warning] Khong the tai GrassField: {e}")
 
-        # Assets theo từng level
-        self.level_bg_img = None  # Background tile riêng cho level hiện tại
-        self.level_tile_imgs = {}  # Dict tile sprites theo tên
+        # Chuẩn bị biến chứa hình nền và ma trận tường cho level hiện tại
+        self.level_bg_img = None  
+        self.level_tile_imgs = {}  
         self.current_level_id = None
 
-        # Tải sprites Jerry - Standing
+        # PHẦN 2: Tải các bộ ảnh (Sprites) cho nhân vật Jerry
+        # Tải bộ ảnh lúc Jerry đứng im (Standing)
         self.jerry_standing_sprites = []
         jerry_standing_dir = os.path.join(self.assets_dir, "characters", "jerry", "Standing")
         if os.path.exists(jerry_standing_dir):
             jerry_files = sorted(glob.glob(os.path.join(jerry_standing_dir, "*.png")))
             for f in jerry_files:
                 try:
-                    img = pygame.image.load(f).convert_alpha()
+                    # convert_alpha() giúp giữ lại phần nền trong suốt của ảnh PNG, không bị đen xung quanh
+                    img = pygame.image.load(f).convert_alpha() 
+                    # Thu nhỏ hình đi 4 pixel so với kích thước ô để nhìn Jerry lọt thỏm không bị đụng tường
                     img = pygame.transform.scale(img, (self.cell_size - 4, self.cell_size - 4))
                     self.jerry_standing_sprites.append(img)
                 except Exception as e:
                     print(f"[Renderer Warning] Loi tai sprite Jerry Standing {f}: {e}")
         
-        # Tải sprites Jerry - Running
+        # Tải bộ ảnh lúc Jerry đang chạy (Running)
         self.jerry_running_sprites = []
         jerry_running_dir = os.path.join(self.assets_dir, "characters", "jerry", "Running")
         if os.path.exists(jerry_running_dir):
@@ -143,50 +162,67 @@ class Renderer:
                 except Exception as e:
                     print(f"[Renderer Warning] Loi tai sprite Jerry Running {f}: {e}")
         
-        # Track Jerry's last action and facing direction
+        # Các biến cờ (flags) để theo dõi trạng thái hiện tại của Jerry 
         self.jerry_last_action = None
-        self.jerry_facing_right = True  # Default facing right
+        self.jerry_facing_right = True  # Mặc định lúc bắt đầu game thì mặt Jerry hướng về bên phải
 
-        # Tải sprites Tom - Standing
+        # PHẦN 3: Tải các bộ ảnh (Sprites) cho trùm cuối Mèo Tom
+        # Tải bộ ảnh lúc Tom đứng im (Standing)
         self.tom_standing_sprites = []
         tom_standing_dir = os.path.join(self.assets_dir, "characters", "tom", "Standing")
         if os.path.exists(tom_standing_dir):
+            # Kỹ thuật Lọc mảng (List Comprehension): 
+            # Do thư mục ảnh của Tom có thể chứa lẫn lộn các tư thế quay nhiều hướng (East, Up, Down), 
+            # tác giả muốn loại bỏ chúng ra, chỉ lấy dáng đứng mặc định (thường là quay sang trái)
             tom_files = sorted(
                 [f for f in glob.glob(os.path.join(tom_standing_dir, "*.png"))
                  if "East" not in f and "Up" not in f and "Down" not in f]
             )
+            # Nếu lọc khắt khe quá làm mảng bị rỗng, thì đành nhắm mắt lấy đại toàn bộ ảnh đang có để chống cháy
             if not tom_files:
                 tom_files = sorted(glob.glob(os.path.join(tom_standing_dir, "*.png")))
+                
             for f in tom_files:
                 try:
                     img = pygame.image.load(f).convert_alpha()
+                    # Quan trọng: Tom là Boss nên bự GẤP ĐÔI Jerry, kích thước bằng 4 ô vuông gộp lại (cell_size * 2) 
+                    # Vẫn trừ đi 4 pixel viền để Tom nhìn lọt thỏm, không cọ xát vào tường
                     img = pygame.transform.scale(img, (self.cell_size * 2 - 4, self.cell_size * 2 - 4))
                     self.tom_standing_sprites.append(img)
                 except Exception as e:
                     print(f"[Renderer Warning] Loi tai sprite Tom Standing {f}: {e}")
 
-        # Tải sprites Tom - Running
+        # Tải bộ ảnh lúc Tom đang chạy (Running)
         self.tom_running_sprites = []
         tom_running_dir = os.path.join(self.assets_dir, "characters", "tom", "Running")
         if os.path.exists(tom_running_dir):
+            # Tương tự như lúc Đứng, ở đây tác giả cũng dùng List Comprehension để lọc file.
+            # Chỉ nạp những tấm ảnh có tư thế chạy tiêu chuẩn (hướng sang trái), bỏ qua các hướng khác.
             tom_files = sorted(
                 [f for f in glob.glob(os.path.join(tom_running_dir, "*.png"))
                  if "East" not in f and "Up" not in f and "Down" not in f]
             )
+            # Phương án dự phòng: Nếu không tìm thấy ảnh chạy sang trái nào, thì có gì xài nấy
             if not tom_files:
                 tom_files = sorted(glob.glob(os.path.join(tom_running_dir, "*.png")))
+                
             for f in tom_files:
                 try:
                     img = pygame.image.load(f).convert_alpha()
+                    # Vẫn tiếp tục phóng to Tom lên gấp đôi (2x2 ô vuông) để giữ nguyên độ uy quyền của Boss
                     img = pygame.transform.scale(img, (self.cell_size * 2 - 4, self.cell_size * 2 - 4))
                     self.tom_running_sprites.append(img)
                 except Exception as e:
                     print(f"[Renderer Warning] Loi tai sprite Tom Running {f}: {e}")
 
-        # Dự phòng cho code cũ
+        # PHẦN 4: Tải chi tiết các hướng quay mặt của Tom (Đông, Lên, Xuống)
+        # Tại sao không có hướng Tây (West) hoặc Trái (Left)? 
+        # Vì mặc định trong lập trình game, người ta thường lấy ảnh lật ngược (flip) lại theo trục X là tự động ra hướng đối diện, đỡ tốn công vẽ!
+
+        # Biến dự phòng cho các logic code cũ lỡ có gọi đến tom_sprites chung chung
         self.tom_sprites = self.tom_standing_sprites if self.tom_standing_sprites else self.tom_running_sprites
 
-        # Tải sprites Tom có hướng (Đông/Lên/Xuống)
+        # Khởi tạo các mảng rỗng và biến None để chuẩn bị chứa ảnh
         self.tom_standing_east = None
         self.tom_standing_up = None
         self.tom_standing_down = None
@@ -198,29 +234,41 @@ class Renderer:
         tom_standing_dir = os.path.join(tom_dir, "Standing")
         tom_running_dir = os.path.join(tom_dir, "Running")
         
+        # 4.1. Tải các ảnh lúc Tom Đứng (Nhưng quay mặt các hướng)
         if os.path.exists(tom_standing_dir):
             try:
+                # Tìm đích danh tên file "Tom_Standing_East.png" (Đứng quay sang Phải / East)
                 p_east = os.path.join(tom_standing_dir, "Tom_Standing_East.png")
                 if os.path.exists(p_east):
                     self.tom_standing_east = pygame.transform.scale(pygame.image.load(p_east).convert_alpha(), (self.cell_size * 2 - 4, self.cell_size * 2 - 4))
+                
+                # Tìm file Tom đứng quay mặt lên trên (quay lưng lại với người chơi)
                 p_up = os.path.join(tom_standing_dir, "Tom_Standing_Up.png")
                 if os.path.exists(p_up):
                     self.tom_standing_up = pygame.transform.scale(pygame.image.load(p_up).convert_alpha(), (self.cell_size * 2 - 4, self.cell_size * 2 - 4))
+                
+                # Tìm file Tom đứng quay mặt xuống dưới (nhìn trực diện vào người chơi)
                 p_down = os.path.join(tom_standing_dir, "Tom_Standing_Down.png")
                 if os.path.exists(p_down):
                     self.tom_standing_down = pygame.transform.scale(pygame.image.load(p_down).convert_alpha(), (self.cell_size * 2 - 4, self.cell_size * 2 - 4))
             except Exception as e:
                 print(f"[Renderer Warning] Loi load Tom standing huong: {e}")
 
+        # 4.2. Tải các chùm ảnh (Animation) lúc Tom Đang Chạy theo các hướng
         if os.path.exists(tom_running_dir):
             try:
+                # Vòng lặp từ 1 đến 4: Đi tìm các file có đánh số _1, _2, _3, _4 ở đuôi chữ 
+                # (Vì 1 tư thế chạy cần tới 4 bức ảnh ghép nối tiếp nhau để tạo thành hiệu ứng nhấc chân)
                 for i in range(1, 5):
+                    # Nạp ảnh chạy sang Phải
                     pe = os.path.join(tom_running_dir, f"Tom_Running_East_{i}.png")
                     if os.path.exists(pe):
                         self.tom_running_east.append(pygame.transform.scale(pygame.image.load(pe).convert_alpha(), (self.cell_size * 2 - 4, self.cell_size * 2 - 4)))
+                    # Nạp ảnh chạy Lên trên
                     pu = os.path.join(tom_running_dir, f"Tom_Running_Up_{i}.png")
                     if os.path.exists(pu):
                         self.tom_running_up.append(pygame.transform.scale(pygame.image.load(pu).convert_alpha(), (self.cell_size * 2 - 4, self.cell_size * 2 - 4)))
+                    # Nạp ảnh chạy Xuống dưới
                     pd = os.path.join(tom_running_dir, f"Tom_Running_Down_{i}.png")
                     if os.path.exists(pd):
                         self.tom_running_down.append(pygame.transform.scale(pygame.image.load(pd).convert_alpha(), (self.cell_size * 2 - 4, self.cell_size * 2 - 4)))
@@ -241,103 +289,114 @@ class Renderer:
                     print(f"[Renderer Warning] Loi tai sprite Spike {f}: {e}")
 
     def load_level_assets(self, level_id):
-        """Tai background va tile sprites rieng cho tung level."""
-        # Sao chép các file ảnh sang tiles nếu chưa có
-        for asset_name in ["chair_below", "chair_left", "chair_right", "clock_sand"]:
-            src_path = os.path.join(self.assets_dir, "maps", "living_room", "living_room", f"{asset_name}.png")
-            dst_path = os.path.join(self.assets_dir, "tiles", f"{asset_name}_tile.png")
-            if os.path.exists(src_path) and not os.path.exists(dst_path):
-                import shutil
-                try:
-                    os.makedirs(os.path.dirname(dst_path), exist_ok=True)
-                    shutil.copy(src_path, dst_path)
-                    print(f"[Renderer] Da sao chep {asset_name}.png sang tiles.")
-                except Exception as e:
-                    print(f"[Renderer Warning] Khong the sao chep {asset_name}: {e}")
+        """
+        Hàm này có nhiệm vụ tải phông nền và các viên gạch (tường/vật cản) riêng cho từng Level.
+        Mỗi khi chuyển sang một Map mới, hàm này sẽ được gọi lại để dọn dẹp ảnh cũ và nạp ảnh mới.
+        """
+        # --- BƯỚC 1: DỌN DẸP & CHUẨN BỊ TÀI NGUYÊN (TỰ ĐỘNG SAO CHÉP FILE) ---
+        # Do cấu trúc thư mục assets hơi lộn xộn, một số ảnh vật cản (ghế, đồng hồ cát) bị vứt ở tít thư mục "maps/living_room"
+        # Thay vì bắt lập trình viên phải copy bằng tay, đoạn code này sẽ tự động tìm và copy các ảnh đó vào chung thư mục "tiles" cho gọn gàng.
+        # for asset_name in ["chair_below", "chair_left", "chair_right", "clock_sand"]:
+        #     # Khai báo đường dẫn gốc (nơi chứa file cũ)
+        #     src_path = os.path.join(self.assets_dir, "maps", "living_room", "living_room", f"{asset_name}.png")
+        #     # Khai báo đường dẫn đích (nơi muốn copy tới) - Đổi tên thêm chữ "_tile" vào đuôi
+        #     dst_path = os.path.join(self.assets_dir, "tiles", f"{asset_name}_tile.png")
+            
+        #     # Hàm logic: Nếu file gốc có tồn tại (True) VÀ file đích chưa có (False -> not False = True)
+        #     if os.path.exists(src_path) and not os.path.exists(dst_path):
+        #         import shutil  # Thư viện chuẩn của Python dùng để thao tác (copy/move) với file trên hệ điều hành
+        #         try:
+        #             # Tạo thư mục đích trước (lỡ thư mục tiles chưa có). exist_ok=True để không văng lỗi nếu thư mục đã tồn tại
+        #             os.makedirs(os.path.dirname(dst_path), exist_ok=True)
+        #             # Bắt đầu copy file từ src sang dst
+        #             shutil.copy(src_path, dst_path)
+        #             print(f"[Renderer] Da sao chep {asset_name}.png sang thu muc tiles cho de quan ly.")
+        #         except Exception as e:
+        #             print(f"[Renderer Warning] Loi! Khong the sao chep {asset_name}: {e}")
 
         # Sao chép FullStove nếu chưa có
-        src_stove = os.path.join(self.assets_dir, "maps", "Chicken_Room", "FullStove.png")
-        dst_stove = os.path.join(self.assets_dir, "tiles", "FullStove.png")
-        if os.path.exists(src_stove) and not os.path.exists(dst_stove):
-            import shutil
-            try:
-                os.makedirs(os.path.dirname(dst_stove), exist_ok=True)
-                shutil.copy(src_stove, dst_stove)
-                print("[Renderer] Da sao chep FullStove.png sang tiles.")
-            except Exception as e:
-                print(f"[Renderer Warning] Khong the sao chep FullStove: {e}")
+        # src_stove = os.path.join(self.assets_dir, "maps", "Chicken_Room", "FullStove.png")
+        # dst_stove = os.path.join(self.assets_dir, "tiles", "FullStove.png")
+        # if os.path.exists(src_stove) and not os.path.exists(dst_stove):
+        #     import shutil
+        #     try:
+        #         os.makedirs(os.path.dirname(dst_stove), exist_ok=True)
+        #         shutil.copy(src_stove, dst_stove)
+        #         print("[Renderer] Da sao chep FullStove.png sang tiles.")
+        #     except Exception as e:
+        #         print(f"[Renderer Warning] Khong the sao chep FullStove: {e}")
 
         # Sao chép DoubleDoor nếu chưa có
-        src_door = os.path.join(self.assets_dir, "maps", "Chicken_Room", "DoubleDoor.png")
-        dst_door = os.path.join(self.assets_dir, "tiles", "DoubleDoor.png")
-        if os.path.exists(src_door) and not os.path.exists(dst_door):
-            import shutil
-            try:
-                os.makedirs(os.path.dirname(dst_door), exist_ok=True)
-                shutil.copy(src_door, dst_door)
-                print("[Renderer] Da sao chep DoubleDoor.png sang tiles.")
-            except Exception as e:
-                print(f"[Renderer Warning] Khong the sao chep DoubleDoor: {e}")
+        # src_door = os.path.join(self.assets_dir, "maps", "Chicken_Room", "DoubleDoor.png")
+        # dst_door = os.path.join(self.assets_dir, "tiles", "DoubleDoor.png")
+        # if os.path.exists(src_door) and not os.path.exists(dst_door):
+        #     import shutil
+        #     try:
+        #         os.makedirs(os.path.dirname(dst_door), exist_ok=True)
+        #         shutil.copy(src_door, dst_door)
+        #         print("[Renderer] Da sao chep DoubleDoor.png sang tiles.")
+        #     except Exception as e:
+        #         print(f"[Renderer Warning] Khong the sao chep DoubleDoor: {e}")
 
         # Sao chép kitchen_table nếu chưa có
-        src_table = os.path.join(self.assets_dir, "maps", "Chicken_Room", "table.png")
-        dst_table = os.path.join(self.assets_dir, "tiles", "kitchen_table.png")
-        if os.path.exists(src_table) and not os.path.exists(dst_table):
-            import shutil
-            try:
-                os.makedirs(os.path.dirname(dst_table), exist_ok=True)
-                shutil.copy(src_table, dst_table)
-                print("[Renderer] Da sao chep table.png sang tiles.")
-            except Exception as e:
-                print(f"[Renderer Warning] Khong the sao chep kitchen_table: {e}")
+        # src_table = os.path.join(self.assets_dir, "maps", "Chicken_Room", "table.png")
+        # dst_table = os.path.join(self.assets_dir, "tiles", "kitchen_table.png")
+        # if os.path.exists(src_table) and not os.path.exists(dst_table):
+        #     import shutil
+        #     try:
+        #         os.makedirs(os.path.dirname(dst_table), exist_ok=True)
+        #         shutil.copy(src_table, dst_table)
+        #         print("[Renderer] Da sao chep table.png sang tiles.")
+        #     except Exception as e:
+        #         print(f"[Renderer Warning] Khong the sao chep kitchen_table: {e}")
 
         # Sao chép kitchen_furniture nếu chưa có
-        src_fu = os.path.join(self.assets_dir, "maps", "Chicken_Room", "fu.png")
-        dst_fu = os.path.join(self.assets_dir, "tiles", "kitchen_furniture.png")
-        if os.path.exists(src_fu) and not os.path.exists(dst_fu):
-            import shutil
-            try:
-                os.makedirs(os.path.dirname(dst_fu), exist_ok=True)
-                shutil.copy(src_fu, dst_fu)
-                print("[Renderer] Da sao chep fu.png sang tiles.")
-            except Exception as e:
-                print(f"[Renderer Warning] Khong the sao chep kitchen_furniture: {e}")
+        # src_fu = os.path.join(self.assets_dir, "maps", "Chicken_Room", "fu.png")
+        # dst_fu = os.path.join(self.assets_dir, "tiles", "kitchen_furniture.png")
+        # if os.path.exists(src_fu) and not os.path.exists(dst_fu):
+        #     import shutil
+        #     try:
+        #         os.makedirs(os.path.dirname(dst_fu), exist_ok=True)
+        #         shutil.copy(src_fu, dst_fu)
+        #         print("[Renderer] Da sao chep fu.png sang tiles.")
+        #     except Exception as e:
+        #         print(f"[Renderer Warning] Khong the sao chep kitchen_furniture: {e}")
 
         # Sao chép kitchen_cupboard nếu chưa có
-        src_cab = os.path.join(self.assets_dir, "maps", "Chicken_Room", "cab.png")
-        dst_cab = os.path.join(self.assets_dir, "tiles", "kitchen_cupboard.png")
-        if os.path.exists(src_cab) and not os.path.exists(dst_cab):
-            import shutil
-            try:
-                os.makedirs(os.path.dirname(dst_cab), exist_ok=True)
-                shutil.copy(src_cab, dst_cab)
-                print("[Renderer] Da sao chep cab.png sang tiles.")
-            except Exception as e:
-                print(f"[Renderer Warning] Khong the sao chep kitchen_cupboard: {e}")
+        # src_cab = os.path.join(self.assets_dir, "maps", "Chicken_Room", "cab.png")
+        # dst_cab = os.path.join(self.assets_dir, "tiles", "kitchen_cupboard.png")
+        # if os.path.exists(src_cab) and not os.path.exists(dst_cab):
+        #     import shutil
+        #     try:
+        #         os.makedirs(os.path.dirname(dst_cab), exist_ok=True)
+        #         shutil.copy(src_cab, dst_cab)
+        #         print("[Renderer] Da sao chep cab.png sang tiles.")
+        #     except Exception as e:
+        #         print(f"[Renderer Warning] Khong the sao chep kitchen_cupboard: {e}")
 
         # Sao chép sofa_white nếu chưa có
-        src_sofa = os.path.join(self.assets_dir, "maps", "Chicken_Room", "sofa-white.png")
-        dst_sofa = os.path.join(self.assets_dir, "tiles", "sofa_white.png")
-        if os.path.exists(src_sofa) and not os.path.exists(dst_sofa):
-            import shutil
-            try:
-                os.makedirs(os.path.dirname(dst_sofa), exist_ok=True)
-                shutil.copy(src_sofa, dst_sofa)
-                print("[Renderer] Da sao chep sofa-white.png sang tiles.")
-            except Exception as e:
-                print(f"[Renderer Warning] Khong the sao chep sofa_white: {e}")
+        # src_sofa = os.path.join(self.assets_dir, "maps", "Chicken_Room", "sofa-white.png")
+        # dst_sofa = os.path.join(self.assets_dir, "tiles", "sofa_white.png")
+        # if os.path.exists(src_sofa) and not os.path.exists(dst_sofa):
+        #     import shutil
+        #     try:
+        #         os.makedirs(os.path.dirname(dst_sofa), exist_ok=True)
+        #         shutil.copy(src_sofa, dst_sofa)
+        #         print("[Renderer] Da sao chep sofa-white.png sang tiles.")
+        #     except Exception as e:
+        #         print(f"[Renderer Warning] Khong the sao chep sofa_white: {e}")
 
-        # Sao chép fridge nếu chưa có
-        src_fri = os.path.join(self.assets_dir, "maps", "Chicken_Room", "fri.png")
-        dst_fri = os.path.join(self.assets_dir, "tiles", "fridge.png")
-        if os.path.exists(src_fri) and not os.path.exists(dst_fri):
-            import shutil
-            try:
-                os.makedirs(os.path.dirname(dst_fri), exist_ok=True)
-                shutil.copy(src_fri, dst_fri)
-                print("[Renderer] Da sao chep fri.png sang tiles.")
-            except Exception as e:
-                print(f"[Renderer Warning] Khong the sao chep fridge: {e}")
+        # # Sao chép fridge nếu chưa có
+        # src_fri = os.path.join(self.assets_dir, "maps", "Chicken_Room", "fri.png")
+        # dst_fri = os.path.join(self.assets_dir, "tiles", "fridge.png")
+        # if os.path.exists(src_fri) and not os.path.exists(dst_fri):
+        #     import shutil
+        #     try:
+        #         os.makedirs(os.path.dirname(dst_fri), exist_ok=True)
+        #         shutil.copy(src_fri, dst_fri)
+        #         print("[Renderer] Da sao chep fri.png sang tiles.")
+        #     except Exception as e:
+        #         print(f"[Renderer Warning] Khong the sao chep fridge: {e}")
 
         if self.current_level_id == level_id:
             return  # Da tai roi
@@ -345,83 +404,156 @@ class Renderer:
         self.level_tile_imgs = {}
         self.tile_grid = {}  # Map từ (row, col) -> tile_name
         
-        # Load extracted sprites
+        # --- BƯỚC 2: TẢI TOÀN BỘ CÁC VIÊN GẠCH (TILES) VÀO BỘ NHỚ ---
+        # Thư mục tiles là nơi chứa tất cả các vật cản: bàn, ghế, tủ, tường...
         tiles_dir = os.path.join(self.assets_dir, 'tiles')
         if os.path.exists(tiles_dir):
+            # Tạo một cuốn từ điển 'orig_tile_imgs' để chứa ảnh gốc (nếu chưa có)
             if not hasattr(self, 'orig_tile_imgs'):
                 self.orig_tile_imgs = {}
+            
+            # Quét qua từng file một trong thư mục tiles
             for filename in os.listdir(tiles_dir):
+                # Chỉ xử lý các file ảnh đuôi .png
                 if filename.endswith('.png'):
+                    # Tách lấy cái tên thật (Ví dụ: "chair_left_tile.png" -> Xóa đi các chữ thừa, chỉ lấy đúng chữ "chair_left")
                     name = filename.replace('_tile.png', '').replace('.png', '')
+                    # Tải ảnh đó lên và giữ lại nền trong suốt (convert_alpha)
                     img = pygame.image.load(os.path.join(tiles_dir, filename)).convert_alpha()
                     
-                    # Tự động cắt bỏ lề trong suốt (transparent padding) để các sprite vừa khít với ô lưới
+                    # KHÂU XỬ LÝ QUAN TRỌNG: Cắt bỏ viền tàng hình dư thừa
+                    # Lệnh get_bounding_rect() sẽ quét xem phần hình vẽ thực sự nằm ở tọa độ nào
                     bbox = img.get_bounding_rect()
                     if bbox.width > 0 and bbox.height > 0:
+                        # Dùng kéo (subsurface) cắt đúng phần có nét vẽ và copy ra một tấm ảnh mới
                         img = img.subsurface(bbox).copy()
                         
+                    # Lưu lại 1 bản là ảnh gốc (để dành dùng cho UI hoặc các hiệu ứng khác)
                     self.orig_tile_imgs[name] = img.copy()
+                    # Lưu thêm 1 bản thứ hai đã bị ép kích thước (scale) cho bằng đúng 1 ô vuông (cell_size) để lát vào bản đồ
                     self.level_tile_imgs[name] = pygame.transform.scale(img, (self.cell_size, self.cell_size))
         
-        # Bang mau rieng cho tung level
+        # --- BƯỚC 3: CÀI ĐẶT BỘ MÀU SẮC (PALETTE) CHO TỪNG MÀN CHƠI ---
+        # Ở đây tác giả định nghĩa 6 "bộ tông màu" tương ứng với 6 Map, dùng để tô màu cho sàn nhà (vẽ kiểu bàn cờ) hoặc các bức tường.
+        # Mỗi màu được định nghĩa bằng 3 thông số RGB (Đỏ, Xanh lá, Xanh dương): (R, G, B) dao động từ 0 đến 255.
         self.LEVEL_PALETTES = {
-            1: {'floor_1': (210, 160, 120), 'floor_2': (190, 130, 95),
+            # Màn 1: Tông màu gỗ/cam sáng (Nhà bếp)
+            1: {'floor_1': (210, 160, 120), 'floor_2': (190, 130, 95),   # Màu sàn gỗ (sáng và tối để xếp so le thành bàn cờ)
                 'wall_base': (120, 75, 45), 'wall_dark': (80, 50, 30), 'wall_light': (150, 100, 65)},
+            # Màn 2: Tông màu đỏ/nâu đậm (Phòng khách)
             2: {'floor_1': (185, 140, 100), 'floor_2': (165, 120, 85),
                 'wall_base': (140, 70, 55), 'wall_dark': (90, 45, 35), 'wall_light': (180, 100, 75)},
+            # Màn 3: Tông màu tối, xám đen (Màn đêm leo mái nhà)
             3: {'floor_1': (50, 40, 35), 'floor_2': (40, 30, 28),
                 'wall_base': (130, 55, 40), 'wall_dark': (80, 35, 25), 'wall_light': (170, 80, 60)},
+            # Màn 4: Tông màu xanh lam tối / xám tím (Không trọng lực)
             4: {'floor_1': (35, 40, 60), 'floor_2': (28, 32, 50),
                 'wall_base': (90, 75, 65), 'wall_dark': (55, 45, 40), 'wall_light': (130, 110, 95)},
+            # Màn 5: Tông màu xanh lá rêu mốc (Sân vườn)
             5: {'floor_1': (75, 140, 60), 'floor_2': (60, 120, 48),
                 'wall_base': (45, 100, 35), 'wall_dark': (30, 70, 25), 'wall_light': (80, 145, 65)},
+            # Màn 6: Tông màu xám bê tông lạnh lẽo (Nhà kho của Boss)
             6: {'floor_1': (130, 125, 115), 'floor_2': (115, 110, 100),
                 'wall_base': (100, 70, 45), 'wall_dark': (65, 45, 30), 'wall_light': (135, 95, 65)},
         }
+        
+        # Áp dụng bộ màu của map hiện tại (level_id) vào biến self.palette
+        # Hàm .get(level_id, default) nghĩa là: Nếu level_id người chơi truyền vào không tồn tại (ví dụ map số 7), thì lấy tạm màu của map số 1 để tránh sập game
         self.palette = self.LEVEL_PALETTES.get(level_id, self.LEVEL_PALETTES[1])
         
-        # Pre-render floor tiles (ban co)
+        # BƯỚC 4: PRE-RENDER (VẼ TRƯỚC) CÁC Ô SÀN NHÀ ĐỂ TĂNG TỐC ĐỘ GAME (CHỐNG LAG)
+        # Trong game, sàn nhà chiếm diện tích cực kỳ lớn (ví dụ map 15x15 = 225 ô). 
+        # Nếu mỗi giây hệ thống phải thực hiện phép toán tô màu lại 225 ô x 60 Khung hình (FPS) = 13,500 lần thì máy tính sẽ rất lag!
+        # Do đó, tác giả dùng kỹ thuật "Pre-render": Vẽ sẵn đúng 2 viên gạch mẫu màu sáng và tối cất vào RAM, khi nào cần thì mang ra lát (copy/blit) cho lẹ.
+        
+        # 4.1 BẢN CHẤT CỦA LỆNH pygame.Surface():
+        # Hãy tưởng tượng Surface giống như một "Tờ giấy vẽ" trắng tinh hoặc một "Tấm bạt" vô hình.
+        # Hai dòng code dưới đây tạo ra 2 tờ giấy vuông vức bằng đúng kích cỡ của 1 ô vuông (cell_size).
+        # Tại sao phải tạo tờ giấy? Vì Pygame không thể cầm cọ vẽ thẳng vào không khí, nó cần một bề mặt để chứa mực vẽ.
         self._floor_tile_1 = pygame.Surface((self.cell_size, self.cell_size))
         self._floor_tile_2 = pygame.Surface((self.cell_size, self.cell_size))
+        
+        # 4.2 SƠN MÀU LÊN TỜ GIẤY & TẬN DỤNG NHƯ THẾ NÀO?
+        # Hàm _render_floor_tile() đóng vai trò như một "cây cọ". Nó nhúng vào hũ màu (palette['floor_1'])
+        # rồi quết đều lên 2 tờ giấy trắng (self._floor_tile_1 và 2) ta vừa tạo.
         self._render_floor_tile(self._floor_tile_1, self.palette['floor_1'])
         self._render_floor_tile(self._floor_tile_2, self.palette['floor_2'])
         
-        # Pre-render wall tile
+        # -> TRẢ LỜI CÂU HỎI "TẬN DỤNG NHƯ THẾ NÀO?"
+        # Lát nữa, khi cuộn xuống hàm vẽ bản đồ (draw_grid), bạn sẽ thấy game dùng lệnh `blit` (nghĩa là in ấn/copy).
+        # Thay vì phải bắt máy tính cặm cụi tính toán và tô màu lại từng điểm ảnh cho 225 ô vuông trên bản đồ, 
+        # hệ thống chỉ việc cầm 2 tờ giấy đã được sơn sẵn màu ở đây, "đóng mộc" (copy/paste) xoành xoạch 225 lần ra màn hình chính. 
+        # Việc "copy 1 tấm ảnh có sẵn" tốn rất ít CPU và nhanh hơn gấp ngàn lần so với việc "tự tay vẽ lại từ đầu". Đó gọi là kỹ thuật Pre-render!
+
+        # 4.3 Tương tự cho Bức Tường (Wall Tile)
+        # Khởi tạo thêm 1 tờ giấy trống nữa dành riêng cho tường
         self._wall_tile = pygame.Surface((self.cell_size, self.cell_size))
+        # Nhờ cây cọ _render_wall_tile vẽ họa tiết viên gạch, đổ bóng, tạo độ gồ ghề lên tờ giấy này.
+        # Lát nữa, cứ ô tọa độ nào trên JSON map được đánh dấu là "tường" (số 1), hệ thống sẽ lấy tờ giấy này ra dán đè lên.
         self._render_wall_tile(self._wall_tile, self.palette)
     
     def load_tile_grid_from_map(self, map_file_path):
-        """Load tile grid mapping từ map JSON file."""
+        """
+        Hàm này dùng để ĐỌC BẢN ĐỒ (Đọc file thiết kế).
+        Bản đồ của game không được lưu thành một tấm ảnh nguyên khối khổng lồ, mà được lưu trong một file văn bản (JSON).
+        Ví dụ: Số 1 là tường, Số 2 là ghế, Số 3 là bàn. Hàm này sẽ đọc file đó để lập ra một 'Sơ đồ vị trí'.
+        """
         import json
-        from pathlib import Path
         
         try:
+            # Mở file JSON (chứa tọa độ bản đồ) lên và đọc nội dung
             with open(map_file_path, 'r', encoding='utf-8') as f:
                 data = json.load(f)
             
+            # Khai báo tilesets: Cuốn từ điển phiên dịch (Ví dụ: Mã số 2 -> Tên đồ vật là "chair_left")
             tilesets = data.get('tilesets', {})
+            # Khai báo terrain: Ma trận các con số nằm ở lớp (layer) đầu tiên, đại diện cho bố cục căn phòng
             terrain = data['layers'][0]['data']
             
             self.tile_grid = {}
+            # Dùng 2 vòng lặp lồng nhau (r: row/hàng, c: col/cột) để quét qua tọa độ của toàn bộ ma trận
             for r, row in enumerate(terrain):
                 for c, tile_id in enumerate(row):
+                    # Bước 1: Lấy mã số (tile_id) dò vào cuốn từ điển (tilesets) để tra ra tên gọi thật của đồ vật
                     tile_name = tilesets[str(tile_id)]['name']
+                    # Bước 2: Ghim vào bản đồ: "Tại tọa độ (Hàng r, Cột c), phải đặt một vật cản tên là [tile_name]"
                     self.tile_grid[(r, c)] = tile_name
+                    
         except Exception as e:
-            print(f"[Renderer Warning] Could not load tile grid: {e}")
+            # Nếu lỡ file map bị xóa mất hoặc bị lỗi cấu trúc thì in ra cảnh báo và để bản đồ trống
+            print(f"[Renderer Warning] Khong the doc duoc file ban do JSON: {e}")
             self.tile_grid = {}
 
     def _render_floor_tile(self, surface, base_color):
-        """Pre-render mot o san sach se."""
+        """
+        Đây chính là "Cây cọ vẽ sàn nhà" mà chúng ta nhắc tới ở phần Pre-render phía trên.
+        Hàm này nhận vào một tờ giấy trắng (surface) và một màu sơn (base_color), 
+        sau đó tiến hành tô vẽ chi tiết để viên gạch trông có chiều sâu, chân thật hơn.
+        """
+        # Đổ màu nền cơ bản phủ kín toàn bộ tờ giấy (ví dụ: màu cam gỗ)
         surface.fill(base_color)
         cs = self.cell_size
-        # Them texture nhe (nhu van go hoac gach)
+        
+        # Tách màu RGB (Đỏ, Xanh lá, Xanh dương) ra để tính toán hiệu ứng đổ bóng
         r, g, b = base_color
+        
+        # 1. VẼ VÂN GỖ / ĐƯỜNG KẺ GẠCH (TEXTURE)
+        # Vòng lặp nhảy cóc mỗi 8 pixel: Bắt đầu từ 0, nhảy đến 8, 16, 24... cho đến khi chạm mép ô vuông (cs)
         for y in range(0, cs, 8):
+            # Tạo ra một màu mới tối hơn màu nền một chút xíu bằng cách trừ đi 10 đơn vị.
+            # Lệnh max(0, r-10) là kỹ thuật phòng hờ trường hợp số bị âm (Màu RGB tối thiểu phải là 0).
             line_color = (max(0, r-10), max(0, g-10), max(0, b-10))
+            
+            # Kẻ một đường thẳng nằm ngang xuyên qua ô vuông (từ mép X=0 sang mép đối diện X=cs) bằng cái màu tối vừa tạo
+            # Mục đích là để tạo hiệu ứng xước xát, vân gỗ mờ mờ cho viên gạch nhìn bớt nhàm chán (độ dày nét kẻ là 1 pixel)
             pygame.draw.line(surface, line_color, (0, y), (cs, y), 1)
-        # Vien grid ro rang
-        pygame.draw.rect(surface, (max(0, r-25), max(0, g-25), max(0, b-25)), (0, 0, cs, cs), 1)
+            
+        # 2. VẼ ĐƯỜNG RON GẠCH (VIỀN GRID)
+        # Để các viên gạch không bị dính bệt vào nhau khi ghép thành bản đồ, ta cần kẻ một đường viền (ron gạch) bao quanh mỗi ô.
+        # Bằng cách trừ đi 25 đơn vị, ta tạo ra một màu viền khá đậm để làm nổi bật ô lưới
+        grid_color = (max(0, r-25), max(0, g-25), max(0, b-25))
+        # Dùng lệnh draw.rect để vẽ một hình chữ nhật rỗng bao sát mép ngoài của tờ giấy, độ dày nét vẽ là 1 pixel
+        pygame.draw.rect(surface, grid_color, (0, 0, cs, cs), 1)
 
     def _render_wall_tile(self, surface, palette):
         """Pre-render mot o tuong voi hieu ung 3D noi."""
@@ -432,45 +564,69 @@ class Renderer:
         
         surface.fill(base)
         
-        # Ve hoa tiet gach (2 hang gach xen ke)
+        # 1. VẼ HỌA TIẾT CÁC VIÊN GẠCH (XẾP SO LE NHAU NHƯ XÂY NHÀ THẬT)
+        # Chia ô vuông (cs) ra làm 2 nửa (nửa trên và nửa dưới)
         half = cs // 2
-        # Hang tren
+        
+        # --- HÀNG GẠCH BÊN TRÊN ---
+        # Kẻ 1 đường ngang sát mép trên cùng
         pygame.draw.line(surface, dark, (0, 0), (cs, 0), 1)
+        # Kẻ 1 đường ngang chia đôi ô vuông (ngăn cách hàng trên và hàng dưới)
         pygame.draw.line(surface, dark, (0, half), (cs, half), 1)
+        # Kẻ 1 đường dọc bổ đôi hàng trên -> Tạo thành 2 viên gạch bằng nhau nằm cạnh nhau
         pygame.draw.line(surface, dark, (cs//2, 0), (cs//2, half), 1)
-        # Hang duoi  
+        
+        # --- HÀNG GẠCH BÊN DƯỚI ---
+        # Kẻ 1 đường ngang sát mép dưới cùng
         pygame.draw.line(surface, dark, (0, cs-1), (cs, cs-1), 1)
+        # Kẻ 2 đường dọc ở vị trí 1/4 và 3/4. 
+        # Tại sao lại lệch so với hàng trên? -> Để tạo ra họa tiết gạch xếp so le (mạch gạch dưới nằm ngay giữa viên gạch trên). Đây là nguyên tắc xây tường ngoài đời thật!
         pygame.draw.line(surface, dark, (cs//4, half), (cs//4, cs), 1)
         pygame.draw.line(surface, dark, (3*cs//4, half), (3*cs//4, cs), 1)
         
-        # Highlight 3D (canh tren va trai sang)
+        # 2. VẼ HIỆU ỨNG ĐỔ BÓNG 3D (GIÚP BỨC TƯỜNG NỔI LÊN KHỎI MẶT ĐẤT)
+        # Hãy tưởng tượng có một bóng đèn chiếu từ góc trên bên trái xuống.
+        # Hứng sáng (Highlight): Cạnh trên và cạnh trái của khối vuông sẽ sáng bừng lên -> Dùng màu sáng (light), nét vẽ dày 2 pixel
         pygame.draw.line(surface, light, (1, 1), (cs-2, 1), 2)
         pygame.draw.line(surface, light, (1, 1), (1, cs-2), 2)
-        # Shadow 3D (canh duoi va phai toi)
+        
+        # Đổ bóng khuất sáng (Shadow): Cạnh dưới và cạnh phải bị khuất nên sẽ tối đi -> Dùng màu khuất (dark), nét vẽ dày 2 pixel
         pygame.draw.line(surface, dark, (1, cs-1), (cs-1, cs-1), 2)
         pygame.draw.line(surface, dark, (cs-1, 1), (cs-1, cs-1), 2)
 
     def draw_brick_wall(self, rect, is_level_3=False):
-        """Vẽ bức tường gạch phong cách retro."""
+        """
+        HÀM DỰ PHÒNG: Vẽ bức tường gạch phong cách retro (trực tiếp lên màn hình).
+        Đoạn code này GIỐNG HỆT với hàm _render_wall_tile mà ta vừa mổ xẻ ở trên.
+        Điểm khác biệt lớn nhất là: Hàm trên vẽ lên một "tờ giấy nháp" (Surface) để lát nữa đóng mộc (Pre-render).
+        Còn hàm này thì cầm cọ vẽ TRỰC TIẾP lên màn hình chính (self.screen) ngay tại tọa độ (rect).
+        Hàm này thường được dùng làm phương án dự phòng khi game bị thiếu ảnh vật cản, 
+        hoặc dùng để vẽ những bức tường bao bọc bên ngoài bản đồ.
+        """
+        # Phân loại màu: Nếu đang ở Level 3 (Mái nhà) thì tường sẽ có màu Đỏ Gạch (120, 60, 50). 
+        # Nếu ở các map khác thì tường có màu Xám Xi măng (80, 85, 90).
         base_color = (120, 60, 50) if is_level_3 else (80, 85, 90)
         line_color = (60, 30, 25) if is_level_3 else (40, 45, 50)
         highlight_color = (160, 90, 80) if is_level_3 else (110, 115, 120)
         
+        # Đổ màu nền cơ bản của viên gạch
         pygame.draw.rect(self.screen, base_color, rect)
         
         h = rect.height
         w = rect.width
-        # Các đường ngang
+        # 1. Kẻ các đường ron gạch nằm ngang (Chia làm 2 nửa trên dưới)
         pygame.draw.line(self.screen, line_color, (rect.left, rect.top), (rect.right, rect.top), 1)
         pygame.draw.line(self.screen, line_color, (rect.left, rect.top + h//2), (rect.right, rect.top + h//2), 1)
         pygame.draw.line(self.screen, line_color, (rect.left, rect.bottom - 1), (rect.right, rect.bottom - 1), 1)
         
-        # Các đường dọc xen kẽ
+        # 2. Kẻ các đường dọc xen kẽ (Vẫn là kỹ thuật xếp gạch so le)
+        # Bổ một đường dọc ở giữa hàng trên
         pygame.draw.line(self.screen, line_color, (rect.left + w//2, rect.top), (rect.left + w//2, rect.top + h//2), 1)
+        # Bổ 2 đường dọc ở mép trái và mép phải của hàng dưới -> Gạch hàng dưới so le với hàng trên
         pygame.draw.line(self.screen, line_color, (rect.left, rect.top + h//2), (rect.left, rect.bottom), 1)
         pygame.draw.line(self.screen, line_color, (rect.right - 1, rect.top + h//2), (rect.right - 1, rect.bottom), 1)
         
-        # Highlight viền sáng phía trên
+        # 3. Kẻ một nét sáng rực ở viền trên để tạo cảm giác bức tường đang hắt sáng 3D
         pygame.draw.line(self.screen, highlight_color, (rect.left + 1, rect.top + 1), (rect.right - 2, rect.top + 1), 1)
 
     def draw_roof_tile(self, rect):
@@ -484,22 +640,31 @@ class Renderer:
         pygame.draw.line(self.screen, (130, 50, 30), (rect.left + 2*w//3, rect.top), (rect.left + 2*w//3, rect.bottom), 1)
 
     def draw_walkable_tile(self, rect, cost, is_level_3, tile_name=None):
-        """Ve o duong di, co tich hop sprite rieng."""
-        # Tính toán tọa độ ô lưới thực tế
+        """
+        Hàm này giống như một "Người Thợ Xây" chuyên đi lát sàn nhà và trải thảm.
+        CÔNG ĐOẠN 1: LÁT NỀN NHÀ HÌNH BÀN CỜ
+        CÔNG ĐOẠN 2: TRẢI THẢM / ĐẶT ĐỒ VẬT LÊN SÀN (Cầu thang, vũng nước, bẫy)
+        CÔNG ĐOẠN 3: PHƯƠNG ÁN CHỮA CHÁY (Nếu file ảnh bị lỗi mất mát)
+        """
+        # --- CÔNG ĐOẠN 1: LÁT NỀN NHÀ HÌNH BÀN CỜ ---
+        # Máy tính cấp cho thợ xây tọa độ X, Y (rect). Thợ xây dùng phép chia // để quy đổi ra Hàng (r) và Cột (c)
         c = (rect.left - self.left_panel_width) // max(self.cell_size, 1)
         r = rect.top // max(self.cell_size, 1)
         
-        # Chon mau ban co (2 mau xen ke)
+        # Lấy Hàng cộng Cột. Nếu chẵn thì lát gạch màu Sáng, lẻ thì lát gạch màu Tối -> Tạo ra nền nhà Ca-rô.
         if (c + r) % 2 == 0:
             self.screen.blit(self._floor_tile_1, rect.topleft)
         else:
             self.screen.blit(self._floor_tile_2, rect.topleft)
             
-        # Sử dụng 1 hình ảnh stairs duy nhất cho cụm cầu thang 2x1 của Level 2
+        # --- CÔNG ĐOẠN 2: TRẢI THẢM / ĐẶT ĐỒ VẬT BẤT THƯỜNG ---
+            
+        # Trường hợp Ngoại lệ siêu phức tạp: Cầu thang khổng lồ 2x1 ở Level 2
+        # Đồ vật bình thường chỉ to bằng 1 ô vuông. Nhưng cái cầu thang này bự bằng 2 ô gộp lại!
         if self.current_level_id == 2 and tile_name == 'stairs' and r == 1 and 10 <= c <= 11:
             if 'stairs' in self.level_tile_imgs:
-                if c == 10:
-                    # Vẽ nền sàn cho cả cụm 2x1 trước
+                if c == 10:  # Chỉ cần vẽ 1 lần khi thợ xây đi tới mép bên trái của cầu thang (Cột 10)
+                    # 1. Tự động lát bù nền sàn cho cả Cột 10 và Cột 11 cùng lúc
                     for dc in range(2):
                         bg_rect = pygame.Rect(rect.left + dc * self.cell_size, rect.top, self.cell_size, self.cell_size)
                         if ((c + dc) + r) % 2 == 0:
@@ -507,35 +672,34 @@ class Renderer:
                         else:
                             self.screen.blit(self._floor_tile_2, bg_rect.topleft)
                     
-                    # Vẽ cầu thang lớn đè lên (kích thước 2x1)
+                    # 2. Dùng lệnh transform.scale kéo giãn ảnh cái cầu thang ra gấp đôi (2 * cell_size) rồi dập mạnh lên
                     orig_img = getattr(self, 'orig_tile_imgs', {}).get('stairs', self.level_tile_imgs['stairs'])
-                    large_stairs = pygame.transform.scale(
-                        orig_img, 
-                        (2 * self.cell_size, self.cell_size)
-                    )
+                    large_stairs = pygame.transform.scale(orig_img, (2 * self.cell_size, self.cell_size))
                     self.screen.blit(large_stairs, rect.topleft)
-                return
+                return  # Cột 10 đã làm luôn việc cho cột 11 rồi, nên làm xong là Return đi về luôn.
             
-        # Draw the specific tile sprite if it matches a JSON mapped name directly
+        # Nếu không có dị tật gì, cứ lấy đúng cái ảnh có tên trùng với bản đồ (JSON) ra mà dán (blit).
         if tile_name and tile_name in self.level_tile_imgs:
             self.screen.blit(self.level_tile_imgs[tile_name], rect.topleft)
             return
         
-        # Kitchen Stove for Level 1 (cost 3.0 = dangerous)
+        # Sửa lỗi do Người Thiết Kế viết sai tên trong JSON
+        # File JSON ghi là 'trap', nhưng kho ảnh chỉ có hình cái 'stove' (Lò nướng) -> Thôi lấy lò nướng xài đỡ.
         if tile_name == 'trap' and 'stove' in self.level_tile_imgs and self.current_level_id == 1:
             self.screen.blit(self.level_tile_imgs['stove'], rect.topleft)
             return
         
-        # Living Room Rug for Level 2 (cost 2.0)
+        # File JSON ghi 'cost_2' (Đi chậm), lấy ảnh thảm phòng khách (living_rug) xài đỡ.
         if tile_name == 'cost_2' and 'living_rug' in self.level_tile_imgs and self.current_level_id == 2:
             self.screen.blit(self.level_tile_imgs['living_rug'], rect.topleft)
             return
-        # Stairs for Level 2 (cost 1.5)
+            
+        # File JSON ghi 'roof', lấy ảnh cầu thang ('stairs') xài đỡ.
         elif tile_name == 'roof' and 'stairs' in self.level_tile_imgs and self.current_level_id == 2:
             self.screen.blit(self.level_tile_imgs['stairs'], rect.topleft)
             return
         
-        # Kiem tra xem co sprite cat san khong - Living Room Rug (old)
+        # Một nùi các trường hợp sửa lỗi sai tên khác (Thảm đỏ, Vũng nước, Bẫy lửa...)
         if tile_name == 'cost_2' and 'rug' in self.level_tile_imgs and self.current_level_id == 2:
             self.screen.blit(self.level_tile_imgs['rug'], rect.topleft)
             return
@@ -549,7 +713,7 @@ class Renderer:
             self.screen.blit(self.level_tile_imgs['fire'], rect.topleft)
             return
         elif tile_name == 'trap' and 'level_6_wall' in self.level_tile_imgs and self.current_level_id == 6:
-            # Trap chemical
+            # Riêng bẫy hóa chất ở Level 6 không xài ảnh, mà tự chế ra một tờ giấy kiếng (overlay) màu Xanh Lục dán lên.
             overlay = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
             overlay.fill((100, 255, 50, 100))
             self.screen.blit(overlay, rect.topleft)
@@ -558,29 +722,42 @@ class Renderer:
             self.screen.blit(self.level_tile_imgs['roof'], rect.topleft)
             return
         
-        # Overlay fallback neu khong co sprite
+        # --- CÔNG ĐOẠN 3: PHƯƠNG ÁN CHỮA CHÁY (NẾU MẤT FILE ẢNH) ---
+        # Lệnh SRCALPHA giúp tạo ra các tờ "Giấy kiếng" trong suốt, đổ màu cảnh báo nhưng vẫn nhìn xuyên xuống sàn nhà.
         if cost >= 3.0:
+            # Bẫy chết người -> Dán giấy kiếng màu ĐỎ TƯƠI + Vẽ dấu X đỏ cảnh báo.
             overlay = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
             overlay.fill((255, 80, 50, 150))
             self.screen.blit(overlay, rect.topleft)
             self._draw_trap_marker(rect)
         elif cost == 2.0:
+            # Đầm lầy đi chậm -> Dán giấy kiếng màu NÂU VÀNG.
             overlay = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
             overlay.fill((180, 40, 30, 80) if self.current_level_id == 2 else (180, 150, 50, 50))
             self.screen.blit(overlay, rect.topleft)
         elif cost == 0.5:
+            # Trượt băng/Nước -> Dán giấy kiếng XANH BIỂN.
             overlay = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
             overlay.fill((60, 120, 200, 80))
             self.screen.blit(overlay, rect.topleft)
+            # Dùng bút vẽ 3 đường cong (arc) màu trắng để giả làm những gợn sóng nước lấp lánh.
             for i in range(3):
                 y = rect.top + 12 + i * 10
                 pygame.draw.arc(self.screen, (100, 170, 240),
                               (rect.left + 5, y, rect.width - 10, 6), 0, 3.14, 1)
 
     def _draw_bg_tile(self, rect):
-        """Ve tile nen theo level hien tai."""
+        """
+        HÀM PHỤ TRỢ: Chuyên trị việc vá víu sàn nhà (Chỉ vẽ gạch nền ca-rô).
+        Khác với hàm draw_walkable_tile khổng lồ ở trên (vừa vẽ nền vừa dán đủ thứ đồ vật),
+        hàm này RẤT ĐƠN GIẢN: Nó chỉ làm đúng một việc là tính toán chẵn/lẻ rồi lấy viên gạch sáng/tối ra lát. 
+        Thường dùng để lót gạch vào những khoảng đen trống trải bên ngoài rìa bản đồ, hoặc làm nền cho UI.
+        """
+        # Dùng phép chia lấy phần nguyên (//) để tìm xem tọa độ X, Y này tương ứng với Cột mấy, Hàng mấy
         col = rect.left // max(rect.width, 1)
         row = rect.top // max(rect.height, 1)
+        
+        # Áp dụng nguyên lý xếp gạch xen kẽ: (Cột + Hàng) = Số chẵn -> Gạch màu sáng. Số lẻ -> Gạch màu tối.
         if (col + row) % 2 == 0:
             self.screen.blit(self._floor_tile_1, rect.topleft)
         else:
@@ -597,18 +774,36 @@ class Renderer:
                          (rect.left + margin, rect.bottom - margin), 2)
 
     def draw_cheese(self, rect):
-        """Vẽ miếng pho mát hình tam giác."""
+        """
+        HÀM VẼ MIẾNG PHÔ MAI DỰ PHÒNG: Vẽ miếng phô mai hình tam giác bằng thuật toán đồ họa.
+        Nếu không có ảnh pho mát dạng file ngoài, hàm này sẽ dùng các khối đa giác (polygon) 
+        và hình tròn (circle) để tự vẽ trực tiếp một miếng phô mai màu vàng có lỗ rỗng đặc trưng.
+        """
+        # Xác định tâm điểm của ô vuông cần vẽ phô mai (cx: Center X, cy: Center Y)
         cx = rect.centerx
         cy = rect.centery
+        # Bán kính miếng phô mai chiếm khoảng 1/3 kích thước ô lưới
         r = self.cell_size // 3
+        
+        # Tạo 3 điểm tọa độ để tạo nên hình tam giác vuông:
+        # - Điểm 1: Góc dưới bên trái (cx - r, cy + r)
+        # - Điểm 2: Góc dưới bên phải (cx + r, cy + r)
+        # - Điểm 3: Góc trên bên phải (cx + r, cy - r)
         points = [
             (cx - r, cy + r),
             (cx + r, cy + r),
             (cx + r, cy - r),
         ]
+        # Vẽ đa giác 3 cạnh (hình tam giác) màu vàng chanh đậm (RGB: 255, 193, 7)
         pygame.draw.polygon(self.screen, (255, 193, 7), points)
+        
+        # Vẽ 2 lỗ rỗng nhỏ màu vàng cam sậm trên miếng phô mai cho chân thật:
+        # Lỗ thứ nhất: Vẽ đường tròn bán kính 2 pixel tại góc dưới trái miếng phô mai
         pygame.draw.circle(self.screen, (230, 160, 5), (cx + r//3, cy + r//3), 2)
+        # Lỗ thứ hai: Vẽ đường tròn bán kính 3 pixel xích ra mép ngoài
         pygame.draw.circle(self.screen, (230, 160, 5), (cx + 2*r//3, cy), 3)
+        
+        # Vẽ một đường viền đa giác màu cam sẫm quanh miếng phô mai, nét vẽ dày 2 pixel để tạo độ sâu
         pygame.draw.polygon(self.screen, (180, 120, 0), points, 2)
 
 
@@ -828,7 +1023,7 @@ class Renderer:
             fog_tile = pygame.Surface(
                 (self.cell_size, self.cell_size), pygame.SRCALPHA
             )
-            fog_tile.fill((35, 40, 55, 190))
+            fog_tile.fill((35, 40, 55, 230))
             for row, column in state.fog_cells - visible:
                 self.screen.blit(
                     fog_tile,

@@ -9,8 +9,7 @@ from core.environment import visible_positions
 
 class PartialObservableAgent(BaseAgent):
     """Online planning from a belief map built from local percepts."""
-
-    PLATFORMER_ACTIONS = (
+    PLATFORMER_ACTIONS = ( 
         Action.LEFT,
         Action.RIGHT,
         Action.JUMP,
@@ -21,14 +20,22 @@ class PartialObservableAgent(BaseAgent):
     )
 
     def __init__(self, vision_radius=None, max_nodes=2000):
+        # Tầm nhìn của Jerry (bán kính ô xung quanh). Ngoài vùng này là sương mù.
         self.vision_radius = vision_radius
+        # Giới hạn số ô tối đa A* được phép duyệt để tránh treo máy.
         self.max_nodes = max_nodes
+        # Sổ tay ghi chép trí nhớ: Tọa độ những bức tường đã nhìn thấy.
         self.known_walls = set()
+        # Sổ tay ghi chép trí nhớ: Tọa độ những ô đất trống (an toàn) đã nhìn thấy.
         self.known_free = set()
+        # Kế hoạch tạm thời: Danh sách tọa độ dự kiến đi qua. (Sẽ xóa lập lại nếu đụng tường chưa biết)
         self.current_path = []
+        # Kế hoạch tạm thời: Danh sách lệnh di chuyển tương ứng.
         self.current_actions = []
+        # Các biến nội bộ dùng để xuất dữ liệu vẽ đường (tia đỏ) lên màn hình UI.
         self._current_path = []
         self._current_actions = []
+        # Lưu vết các ô AI đã tưởng tượng duyệt qua (để vẽ các chấm vàng lên màn hình).
         self._visited_log = []
 
     def _visible_positions(self, state):

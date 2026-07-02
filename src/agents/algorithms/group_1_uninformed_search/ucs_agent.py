@@ -14,6 +14,8 @@ class UCSAgent(BaseAgent):
 
     def _ucs(self, state):
         start, goal = state.jerry_pos, state.cheese_pos
+        # 0.0 nghĩa là chi phí đến thời điểm hiện tại 
+        # 0 chính là so sánh đường đi đi bao nhiêu ô nếu chi phí bằng nhau thì sẽ so sánh số ô đã đi 
         frontier = [(0.0, 0, [start])]
         best_cost = {start: 0.0}
         counter = 0
@@ -28,8 +30,12 @@ class UCSAgent(BaseAgent):
             if current == goal:
                 return path
 
+            # Lấy các nước đi tiếp theo của Jerry Note chỉ áp dụng cho Map1, 2
+            # Mà trong khi đó Map 1, 2 không có con mèo nào 
             for neighbor in neighbors_without_cat(state, current):
                 new_cost = cost + state.get_cost(neighbor)
+                #Nếu chưa đi qua thì sẽ có giá là vô cùng inf
+                #Nếu đã đi qua thì sẽ có giá trị trước đó đã gán 
                 if new_cost < best_cost.get(neighbor, float("inf")):
                     best_cost[neighbor] = new_cost
                     counter += 1
